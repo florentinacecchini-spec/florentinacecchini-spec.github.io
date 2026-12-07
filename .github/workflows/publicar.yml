@@ -1,0 +1,32 @@
+name: Publicar
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar sitio
+        run: |
+          mkdir -p site/__/auth
+          cp index.html sw.js manifest.webmanifest icon-*.png site/
+          B=https://mi-organizador-flor.firebaseapp.com/__/auth
+          curl -fsSL $B/handler -o site/__/auth/handler.html
+          curl -fsSL $B/iframe -o site/__/auth/iframe.html
+          for f in handler.js experiments.js iframe.js; do curl -fsSL $B/$f -o site/__/auth/$f; done
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
