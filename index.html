@@ -212,7 +212,7 @@ const none=id=>({id,exists:false,data:()=>undefined});
 async function gd(r){try{return wrap(await getDoc(r))}catch(e){try{return wrap(await getDocFromCache(r))}catch(e2){return none(r.id)}}}
 async function gq(c){let q;try{q=await getDocs(c)}catch(e){try{q=await getDocsFromCache(c)}catch(e2){return{docs:[],size:0,empty:true}}}return{docs:q.docs.map(wrap),size:q.size,empty:q.empty}}
 function mk(uid){const p=path=>['u',uid,...path.split('/')];
-  const dref=path=>{const r=doc(fs,...p(path));return{id:r.id,path,get:()=>gd(r),set:d=>soft(setDoc(r,d)),update:d=>soft(updateDoc(r,d)),delete:()=>soft(deleteDoc(r)),onSnapshot:(n,e)=>onSnapshot(r,{includeMetadataChanges:false},s=>n(wrap(s)),e)}};
+  const dref=path=>{const r=doc(fs,...p(path));return{id:r.id,path,get:()=>gd(r),set:d=>soft(setDoc(r,d)),update:d=>soft(updateDoc(r,d)),delete:()=>soft(deleteDoc(r)),onSnapshot:(n,e)=>onSnapshot(r,{includeMetadataChanges:true},s=>n(wrap(s)),e)}};
   return{doc:dref,collection:path=>{const c=collection(fs,...p(path));return{get:()=>gq(c)}}}}
 let res;window.FB={ready:new Promise(r=>res=r),out:()=>signOut(auth).then(()=>location.reload())};
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
