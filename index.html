@@ -203,6 +203,29 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 @keyframes slL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
 @keyframes slR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
 </style>
+<style>
+.fab{position:fixed;right:max(16px,calc(50vw - 414px));bottom:calc(18px + env(safe-area-inset-bottom));width:60px;height:60px;border:0;border-radius:30px;background:var(--lav);color:var(--bar-ink);display:grid;place-items:center;box-shadow:0 6px 18px rgba(40,30,55,.22);z-index:4}
+.vz{position:fixed;inset:0;z-index:9;background:rgba(40,30,55,.32);display:flex;align-items:flex-end;justify-content:center}
+.vzc{width:100%;max-width:560px;background:var(--bg);border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));text-align:center}
+.vzc h3{margin:0 0 4px;font-size:20px}
+.vzm{width:84px;height:84px;border:0;border-radius:42px;background:var(--lav);color:var(--bar-ink);display:inline-grid;place-items:center;margin:8px 0}
+.vzm.on{background:var(--pink);animation:vzp 1.2s ease-in-out infinite}
+@keyframes vzp{50%{box-shadow:0 0 0 14px rgba(244,160,191,.25)}}
+.vzs{font-size:14px;color:var(--mut);min-height:21px;margin:0 0 8px}
+.vzc textarea{width:100%;min-height:70px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--soft);font-size:17px;resize:none}
+.vzb{display:flex;gap:8px;margin-top:10px}.vzb button{flex:1}
+.vzb .no{height:48px;border:0;background:none;color:var(--mut);font-weight:800}
+.wrap.hide~.fab{display:none}
+.flash{animation:fl 1.6s ease}@keyframes fl{0%,60%{box-shadow:0 0 0 3px var(--sat)}}
+</style>
+<button class="fab" id="voz" type="button" aria-label="Dictar un evento o un gasto"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+<section class="vz hide" id="vz" role="dialog" aria-modal="true" aria-labelledby="vzH"><div class="vzc">
+<h3 id="vzH">¿Qué anoto?</h3>
+<button class="vzm" id="vzM" type="button" aria-label="Hablar"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg></button>
+<p class="vzs" id="vzS" aria-live="polite"></p>
+<textarea id="vzT" placeholder="Ej: dentista el jueves 17 a las 10 · gasté 15 mil en el súper" aria-label="Lo que dijiste"></textarea>
+<div class="vzb"><button class="no" id="vzX" type="button">Cancelar</button><button class="big" id="vzOk" type="button">Listo</button></div>
+</div></section>
 <section class="srch hide" id="srch" role="dialog" aria-modal="true" aria-label="Buscar">
 <div class="sbar"><input id="sQ" type="search" placeholder="Buscar en eventos, gastos y notas" autocomplete="off" enterkeyhint="search" aria-label="Buscar"><button class="x2" id="sX">Cerrar</button></div>
 <div class="chips" id="sF"><button data-f="todo" aria-pressed="true">Todo</button><button data-f="ev">Eventos</button><button data-f="ga">Gastos</button><button data-f="no">Notas</button></div>
@@ -612,6 +635,115 @@ $('impB').onclick=async()=>{if(!CAL||!db)return;const b=$('impB');b.disabled=tru
     await db.doc('meta/importCal').set({hecho:true,cuando:new Date().toISOString()});
     yearY=null;$('imp').classList.add('hide');$('status').textContent='Listo: tu calendario quedó importado.';render()}
   catch(e){b.disabled=false;b.textContent='Reintentar';$('impT').textContent='Se cortó la importación en '+ks[i-1]+'. Tocá reintentar: sigue desde donde quedó, sin duplicar.'}};
+
+// ---- dictado por voz ----
+function vozParse(raw,today){
+  const T=today||new Date(),TY0=T.getFullYear(),TM0=T.getMonth(),TD0=T.getDate();
+  const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  const WD=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];
+  const NW=['cero','uno','dos','tres','cuatro','cinco','seis','siete','ocho','nueve','diez','once','doce','trece','catorce','quince','dieciseis','diecisiete','dieciocho','diecinueve','veinte','veintiuno','veintidos','veintitres','veinticuatro','veinticinco','veintiseis','veintisiete','veintiocho','veintinueve','treinta','treinta y uno'];
+  const W='(\\d{1,2}|primero|una|'+NW.slice(1).sort((a,b)=>b.length-a.length).join('|')+')';
+  const toN=w=>/^\d+$/.test(w)?+w:w==='primero'||w==='una'?1:NW.indexOf(w);
+  const src=String(raw||'').trim();
+  // same-length normalization so positions match the original text
+  let n=src.toLowerCase().replace(/[áàä]/g,'a').replace(/[éèë]/g,'e').replace(/[íìï]/g,'i').replace(/[óòö]/g,'o').replace(/[úùü]/g,'u').replace(/ñ/g,'n');
+  const cut=new Array(src.length).fill(false);
+  const take=(re,fn)=>{const g=new RegExp(re.source,re.flags.includes('g')?re.flags:re.flags+'g');let m,hit=null;
+    while((m=g.exec(n))){if(fn(m)===false)continue;hit=m;for(let i=m.index;i<m.index+m[0].length;i++)cut[i]=true;n=n.slice(0,m.index)+' '.repeat(m[0].length)+n.slice(m.index+m[0].length);break}
+    return hit};
+  const pad=x=>String(x).padStart(2,'0');
+  let date=null,h='';
+  const at=off=>{const d=new Date(TY0,TM0,TD0+off);return{y:d.getFullYear(),m:d.getMonth(),d:d.getDate()}};
+
+  // time
+  const hm=(H,Mi,q)=>{H=+H;Mi=+Mi||0;if(H>24||Mi>59)return false;
+    if(q==='tarde'||q==='noche'){if(H<12)H+=12;else if(H===12&&q==='noche')H=0}
+    else if(!q&&H>=1&&H<=6)H+=12;
+    h=pad(H%24)+':'+pad(Mi)};
+  const Q='(?:\\s+(?:de la|a la|por la|en la)\\s+(manana|tarde|noche))?';
+  take(/\b(?:al |el |a )?mediodia\b/,()=>{h='12:00'});
+  if(!h)take(/\b(?:a la )?medianoche\b/,()=>{h='00:00'});
+  if(!h)take(new RegExp('\\b(?:a las|a la|las|la|desde las|para las|tipo|tipo las|como a las)\\s+'+W+'(?:[:.](\\d{2}))?(?:\\s*(?:hs|horas|h)\\b)?(?:\\s+y\\s+(media|cuarto|\\d{1,2}))?(?:\\s+menos\\s+(cuarto|\\d{1,2}))?'+Q),
+    m=>{let H=toN(m[1]),Mi=m[2]?+m[2]:0;if(H<0)return false;
+      if(m[3])Mi=m[3]==='media'?30:m[3]==='cuarto'?15:+m[3];
+      if(m[4]){const s=m[4]==='cuarto'?15:+m[4];H=H-1;Mi=60-s}
+      return hm(H,Mi,m[5])});
+  if(!h)take(new RegExp('\\b(\\d{1,2})[:.](\\d{2})\\s*(?:hs|horas|h)?\\b'+Q),m=>hm(m[1],m[2],m[3]));
+  if(!h)take(new RegExp('\\b(\\d{1,2})\\s*(?:hs|horas)\\b'+Q),m=>hm(m[1],0,m[2]));
+
+  // date
+  const MR='('+MES.join('|')+'|setiembre)';
+  const mi=s=>s==='setiembre'?8:MES.indexOf(s);
+  const fix=(d,m,y,explicitM)=>{if(!(d>=1&&d<=31))return false;
+    if(m==null){m=TM0;y=TY0;if(d<TD0){m++;if(m>11){m=0;y++}}}
+    else if(y==null){y=TY0;if(m<TM0||(m===TM0&&d<TD0&&explicitM))y++}
+    const last=new Date(y,m+1,0).getDate();date={y,m,d:Math.min(d,last)}};
+  take(new RegExp('\\b(?:el\\s+)?(?:(?:'+WD.join('|')+')\\s+)?'+W+'\\s+de\\s+'+MR+'(?:\\s+(?:de|del)\\s+(\\d{4}))?\\b'),m=>{const d=toN(m[1]);if(d<1)return false;return fix(d,mi(m[2]),m[3]?+m[3]:null,true)});
+  if(!date)take(/\b(\d{1,2})[\/-](\d{1,2})(?:[\/-](\d{2,4}))?\b/,m=>{let y=m[3]?+m[3]:null;if(y&&y<100)y+=2000;const mo=+m[2]-1;if(mo<0||mo>11)return false;return fix(+m[1],mo,y,true)});
+  if(!date)take(new RegExp('\\b(?:el|este|para el|hasta el)\\s+(?:(?:'+WD.join('|')+')\\s+)?'+W+'(?:\\s+(?:del|de este)\\s+(mes que viene|proximo mes|mes proximo|siguiente mes|mes))?\\b'),m=>{const d=toN(m[1]);if(d<1)return false;
+    if(m[2]&&m[2]!=='mes'){let mo=TM0+1,y=TY0;if(mo>11){mo=0;y++}return fix(d,mo,y,false)}return fix(d,null,null)});
+  if(!date)take(/\bpasado\s+manana\b/,()=>{date=at(2)});
+  if(!date)take(/\bmanana\b/,()=>{date=at(1)});
+  if(!date)take(/\b(?:anteayer|antes de ayer)\b/,()=>{date=at(-2)});
+  if(!date)take(/\bayer\b/,()=>{date=at(-1)});
+  if(!date)take(/\bhoy\b/,()=>{date=at(0)});
+  if(!date)take(new RegExp('\\b(?:en|dentro de)\\s+'+W+'\\s+dias?\\b'),m=>{const k=toN(m[1]);if(k<1)return false;date=at(k)});
+  if(!date)take(new RegExp('\\b(?:el|este|el proximo|este proximo|proximo)?\\s*('+WD.join('|')+')(\\s+(?:que viene|proximo|de la semana que viene))?\\b'),m=>{
+    const w=WD.indexOf(m[1]);let k=(w-T.getDay()+7)%7;if(k===0)k=7;if(/semana que viene/.test(m[2]||'')&&k<7)k+=7;date=at(k)});
+  if(!date)take(/\b(?:la\s+)?semana\s+que\s+viene\b/,()=>{date=at(7)});
+  if(!date)take(/\b(?:el\s+)?(?:mes\s+que\s+viene|proximo\s+mes)\b/,()=>{let mo=TM0+1,y=TY0;if(mo>11){mo=0;y++}date={y,m:mo,d:null}});
+
+  // money
+  const VERB=/\b(gaste|gastamos|gasto de|pague|pagamos|compre|compramos|abone|transferi|gasto|pagar|pago de|pago)\b/;
+  const AMT=/(?:\$|u\$s|usd)?\s*\b(\d{1,3}(?:\.\d{3})+|\d+(?:,\d+)?)\b\s*(mil|millones|millon|lucas|luquitas|k)?\b\s*(pesos|dolares|dolar|usd|verdes)?/;
+  let monto='',mo='$',isG=false;
+  const hasVerb=VERB.test(n);
+  take(AMT,m=>{const pre=n.slice(Math.max(0,m.index-4),m.index+m[0].length);const cur=/\$|usd|u\$s/.test(m[0].slice(0,4))||/\$/.test(pre);
+    if(!(m[2]||m[3]||cur||hasVerb))return false;
+    let v=parseFloat(m[1].replace(/\./g,'').replace(',','.'));if(m[2]==='mil'||m[2]==='lucas'||m[2]==='luquitas'||m[2]==='k')v*=1e3;else if(m[2])v*=1e6;
+    if(/dolar|usd|verdes/.test(m[0]))mo='USD';monto=String(Math.round(v*100)/100);isG=true});
+  if(!monto)take(/\b(mil)\s+(pesos|dolares)\b/,m=>{monto='1000';if(m[2]==='dolares')mo='USD';isG=true});
+  if(isG)take(VERB,()=>{});
+  if(isG&&!/USD/.test(mo))take(/\b(pesos|dolares|dolar|usd|verdes)\b/,m=>{if(m[1]!=='pesos')mo='USD'});
+
+  // leftover words
+  let rest='';for(let i=0;i<src.length;i++)rest+=cut[i]?' ':src[i];
+  const FILL=/^(?:\s*(?:che|ok|bueno|porfa|por favor|agendame|agenda|agendá|agendar|anotame|anota|anotá|anotar|recordame|recordá|recorda|recordar|poneme|pone|poné|guardame|guarda|guardá|crea|creá|crear|nuevo|nueva|evento|recordatorio|que|tengo|hay|un|una|el|la|los|las|de|del|en|para|por|a|al|y|con|ya)\b[\s,.:;-]*)+/i;
+  const TAIL=/(?:[\s,.:;-]+(?:el|la|los|las|de|del|en|para|por|a|al|y|con|que|hs|horas|este|esta|proximo|próximo))+[\s,.:;-]*$/i;
+  rest=rest.replace(/\s+/g,' ').trim();
+  for(let k=0;k<3;k++)rest=rest.replace(FILL,'').replace(TAIL,'').replace(/^[\s,.:;-]+|[\s,.:;-]+$/g,'').trim();
+  const t=rest?rest[0].toUpperCase()+rest.slice(1):'';
+  return{tipo:isG?'gasto':'evento',date,h,t,monto,mo}
+}
+
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rcg=null,vzOn=false,vzGot=false;
+function vozStop(){vzOn=false;$('vzM').classList.remove('on');if(rcg){try{rcg.abort()}catch(e){}rcg=null}}
+function vozListen(){if(!SR){$('vzS').textContent='Tocá el micrófono del teclado y dictá.';$('vzT').focus();return}
+  if(vzOn){try{rcg.stop()}catch(e){}return}
+  if(!navigator.onLine){$('vzS').textContent='El dictado necesita internet. Podés escribirlo acá.';return}
+  rcg=new SR();rcg.lang='es-AR';rcg.interimResults=true;rcg.continuous=false;rcg.maxAlternatives=1;vzGot=false;
+  rcg.onstart=()=>{vzOn=true;$('vzM').classList.add('on');$('vzS').textContent='Te escucho…'};
+  rcg.onresult=e=>{let t='',fin=false;for(const r of e.results){t+=r[0].transcript;if(r.isFinal)fin=true}$('vzT').value=t;if(fin)vzGot=true};
+  rcg.onerror=e=>{const m={'not-allowed':'Necesito permiso para usar el micrófono. Activalo en el navegador y probá de nuevo.','service-not-allowed':'Este navegador no deja dictar acá. Usá el micrófono del teclado.','network':'El dictado necesita internet. Podés escribirlo acá.','no-speech':'No te escuché. Tocá el micrófono y probá de nuevo.','audio-capture':'No encuentro el micrófono.'}[e.error];if(m){vzGot=false;$('vzS').textContent=m}};
+  rcg.onend=()=>{const ok=vzGot&&$('vzT').value.trim();vozStop();if(ok)vozGo();else if($('vzS').textContent==='Te escucho…')$('vzS').textContent='Tocá el micrófono para hablar.'};
+  try{rcg.start()}catch(e){$('vzS').textContent='No pude abrir el micrófono. Podés escribirlo acá.'}}
+function vozOpen(){closeSheet();$('vzT').value='';$('vzS').textContent='';$('vz').classList.remove('hide');vozListen()}
+function vozClose(){vozStop();$('vz').classList.add('hide');document.activeElement&&document.activeElement.blur()}
+function vozGo(){const txt=$('vzT').value.trim();if(!txt){$('vzS').textContent='Decime o escribime qué anoto.';return}
+  const r=vozParse(txt,new Date());vozClose();if(view==='anio')view='mes';
+  const t=new Date(),dt=r.date||{y:t.getFullYear(),m:t.getMonth(),d:t.getDate()};
+  if(r.tipo==='gasto'){
+    if(dt.d)selD=dt.d;setMonth(dt.y,dt.m);
+    $('gC').value=r.t||'';$('gM').value=r.monto?Number(r.monto).toLocaleString('es-AR'):'';$('gMo').value=r.mo==='USD'?'USD':'$';$('gD').value=dt.d||'';
+    $('gErr').textContent=r.t?'Revisá y tocá + para guardarlo.':'Poné el concepto y tocá + para guardarlo.';
+    const c=$('cG');c.scrollIntoView({behavior:'smooth',block:'center'});c.classList.remove('flash');void c.offsetWidth;c.classList.add('flash');
+    if(!r.t)$('gC').focus();return}
+  selD=dt.d||1;setMonth(dt.y,dt.m);openSheet();$('evT').value=r.t||txt;$('evH').value=r.h||'';
+  $('evErr').textContent='Revisá y tocá Guardar.'}
+$('voz').onclick=vozOpen;$('vzM').onclick=vozListen;$('vzX').onclick=vozClose;$('vzOk').onclick=()=>{vozStop();vozGo()};
+$('vz').onclick=e=>{if(e.target===$('vz'))vozClose()};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('vz').classList.contains('hide'))vozClose()});
+
 }
 </script>
 </body>
