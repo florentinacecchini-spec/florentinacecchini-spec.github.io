@@ -46,7 +46,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .status{font-size:13px;color:var(--mut);min-height:18px;padding:4px 4px 0}
 </style>
 <div class="tabs" role="group" aria-label="Vista"><button data-v="dia">Día</button><button data-v="mes" aria-pressed="true">Mes</button><button data-v="anio">Año</button></div>
-<header class="top"><h1 id="tit">Mes</h1><div class="nav"><button id="prev" aria-label="Anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Siguiente">›</button></div></header>
+<header class="top"><h1 id="tit">Mes</h1><div class="nav"><button id="buscar" aria-label="Buscar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m20 20-4.6-4.6"/></svg></button><button id="prev" aria-label="Anterior">‹</button><button id="hoy">Hoy</button><button id="next" aria-label="Siguiente">›</button></div></header>
 
 <style>
 .dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -181,6 +181,34 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 .sw button{width:36px;height:36px;border-radius:18px;border:2px solid transparent}
 .sw button[aria-pressed=true]{border-color:var(--ink)}
 </style>
+<style>
+.srch{position:fixed;inset:0;z-index:8;background:var(--bg);display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px 0}
+.srch .sbar{display:flex;gap:8px;align-items:center;max-width:860px;width:100%;margin:0 auto}
+.srch input{flex:1;height:48px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font-size:17px;background:var(--soft)}
+.srch .x2{height:48px;border:0;background:none;color:var(--sat);font-weight:800;padding:0 6px;font-size:16px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;max-width:860px;width:100%;margin:10px auto 0}
+.chips button{flex:none;width:auto;min-width:max-content;white-space:nowrap;height:36px;border:0;border-radius:18px;padding:0 14px;background:var(--soft);font-weight:800;font-size:14px;color:var(--mut)}
+.chips button[aria-pressed=true]{background:var(--lav);color:var(--bar-ink)}
+.sinfo{max-width:860px;width:100%;margin:10px auto 4px;font-size:13px;font-weight:700;color:var(--mut)}
+.sres{list-style:none;margin:0 auto;padding:0 0 calc(24px + env(safe-area-inset-bottom));max-width:860px;width:100%;overflow:auto;flex:1}
+.sres li button{width:100%;display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;padding:10px 4px;min-height:56px}
+.sres .dt{font-size:13px;font-weight:800;color:var(--mut);line-height:1.2}
+.sres .tx{font-weight:700;overflow-wrap:anywhere}
+.sres .tx small{display:block;font-size:12px;color:var(--mut);font-weight:700}
+.sres .am{font-weight:800;white-space:nowrap;font-size:14px}
+.sres mark{background:var(--butter);color:var(--bar-ink);border-radius:3px;padding:0 1px}
+.tag{display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:6px;vertical-align:0}
+#vMes,#vDia,#vAnio{touch-action:pan-y}
+.slideL{animation:slL .22s ease}.slideR{animation:slR .22s ease}
+@keyframes slL{from{transform:translateX(40px);opacity:.3}to{transform:none;opacity:1}}
+@keyframes slR{from{transform:translateX(-40px);opacity:.3}to{transform:none;opacity:1}}
+</style>
+<section class="srch hide" id="srch" role="dialog" aria-modal="true" aria-label="Buscar">
+<div class="sbar"><input id="sQ" type="search" placeholder="Buscar en eventos, gastos y notas" autocomplete="off" enterkeyhint="search" aria-label="Buscar"><button class="x2" id="sX">Cerrar</button></div>
+<div class="chips" id="sF"><button data-f="todo" aria-pressed="true">Todo</button><button data-f="ev">Eventos</button><button data-f="ga">Gastos</button><button data-f="no">Notas</button></div>
+<div class="sinfo" id="sI">Escribí al menos 2 letras.</div>
+<ul class="sres" id="sR"></ul>
+</section>
 <div class="shade" id="shade"></div>
 <section class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shT">
 <div class="grab"></div>
@@ -420,7 +448,7 @@ function step(dir){
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('hoy').onclick=()=>{selD=TD;setMonth(TY,TM)};
 document.querySelector('.tabs').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;view=b.dataset.v;render()};
-$('cal').onclick=e=>{const b=e.target.closest('[data-d]');if(!b)return;
+$('cal').onclick=e=>{if(Date.now()-swiped<400)return;const b=e.target.closest('[data-d]');if(!b)return;
   if(b.dataset.go){const t=new Date(Y,M+ +b.dataset.go,+b.dataset.d);selD=t.getDate();setMonth(t.getFullYear(),t.getMonth())}else{selD=+b.dataset.d;renderCal()}
   openSheet()};
 $('yr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;view='mes';selD=1;setMonth(Y,+b.dataset.m)};
@@ -465,6 +493,69 @@ $('gL').onchange=e=>{const li=e.target.closest('li[data-id]'),f=e.target.dataset
   data.gastos=data.gastos.map(x=>{if(x.id!==li.dataset.id)return x;const v=f==='p'?e.target.checked:f==='d'?(+e.target.value>=1&&+e.target.value<=31?+e.target.value:''):e.target.value;return Object.assign({},x,{[f]:v})});render();save()};
 $('gL').onclick=e=>{const b=e.target.closest('[data-del-g]');if(!b)return;data.gastos=data.gastos.filter(x=>x.id!==b.dataset.delG);render();save()};
 let nt=null;$('notas').oninput=()=>{data.notas=$('notas').value;$('nH').textContent='Guardando…';clearTimeout(nt);nt=setTimeout(async()=>{await save();$('nH').textContent='Se guarda solo'},900)};
+/* ---------- Buscador ---------- */
+const norm=t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+let IDX=null,IDXt=0,sFil='todo',sTimer=null;
+async function buildIndex(){
+  const out=[],mes={},cal={};
+  if(local||!db){for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);const m=/^org-(\d{4}-\d\d)$/.exec(k||'');if(m){try{mes[m[1]]=JSON.parse(localStorage.getItem(k))}catch(e){}}}}
+  else{const [m,c]=await Promise.all([db.collection('meses').get(),db.collection('cal').get()]);
+    m.docs.forEach(d=>mes[d.id]=d.data());c.docs.forEach(d=>cal[d.id]=d.data())}
+  mes[key()]=data;if(calEv.length)cal[key()]={eventos:calEv};
+  const add=(k,e,src)=>{const [y,m]=k.split('-').map(Number);out.push({y,m:m-1,d:+e.d||1,f:+e.f||0,t:String(e.t||''),h:e.h||'',k:colOf(e),tipo:'ev',src})};
+  for(const k in mes){if(!/^\d{4}-\d\d$/.test(k))continue;const v=clean(mes[k]);const [y,m]=k.split('-').map(Number);
+    v.eventos.forEach(e=>add(k,e,'mes'));
+    v.gastos.forEach(g=>out.push({y,m:m-1,d:+g.d||0,t:String(g.c||''),monto:g.m?fmt(num(g.m),g.mo):'',pag:!!g.p,tipo:'ga'}));
+    if(v.notas.trim())v.notas.split(/\n+/).map(x=>x.trim()).filter(Boolean).forEach(l=>out.push({y,m:m-1,d:0,t:l,tipo:'no'}))}
+  for(const k in cal){if(!/^\d{4}-\d\d$/.test(k))continue;(cal[k].eventos||[]).forEach(e=>add(k,e,'cal'))}
+  rec.forEach(r=>out.push({y:null,m:r.freq==='anual'?(+r.m||1)-1:null,d:+r.d||0,t:String(r.t||''),h:r.h||'',k:COL.includes(r.k)?r.k:'lav',tipo:'ev',rep:REP[r.freq]||'se repite'}));
+  out.forEach(o=>o.n=norm(o.t));
+  const seen=new Set();IDX=out.filter(o=>{const id=[o.tipo,o.y,o.m,o.d,o.n].join('|');if(seen.has(id))return false;seen.add(id);return true});IDXt=Date.now();
+}
+function hl(t,q){const n=norm(t);let i=n.indexOf(q);if(i<0)return esc(t);let o='',p=0;while(i>=0){o+=esc(t.slice(p,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>';p=i+q.length;i=n.indexOf(q,p)}return o+esc(t.slice(p))}
+let sHits=[];
+function runSearch(){
+  const q=norm($('sQ').value.trim());
+  if(q.length<2){$('sR').innerHTML='';$('sI').textContent='Escribí al menos 2 letras.';return}
+  if(!IDX){$('sI').textContent='Buscando…';return}
+  const words=q.split(/\s+/).filter(Boolean);
+  let hits=IDX.filter(o=>(sFil==='todo'||o.tipo===sFil)&&words.every(w=>o.n.includes(w)));
+  const tk=TY*400+TM*32+TD;const sk=o=>o.y==null?-1:o.y*400+o.m*32+(o.d||0);
+  // primero lo que viene (más cercano), después lo pasado (más reciente primero)
+  hits.sort((a,b)=>{const A=sk(a),B=sk(b),fa=A>=tk,fb=B>=tk;if(a.y==null||b.y==null)return (a.y==null)-(b.y==null);if(fa!==fb)return fa?-1:1;return fa?A-B:B-A});
+  const total=hits.length;hits=hits.slice(0,150);sHits=hits;
+  $('sI').textContent=total?(total===1?'1 resultado':total.toLocaleString('es-AR')+' resultados')+(total>150?' (te muestro los 150 más cercanos a hoy)':''):'No encontré nada con eso.';
+  const tipoTxt={ev:'Evento',ga:'Gasto',no:'Nota del mes'};
+  $('sR').innerHTML=hits.map((o,i)=>{
+    const dt=o.y==null?(o.m!=null?(o.d+' '+MESES[o.m].slice(0,3)):'')+'<br>'+esc(o.rep):(o.d?o.d+' '+MESES[o.m].slice(0,3):cap(MESES[o.m].slice(0,3)))+'<br>'+o.y;
+    const sub=o.tipo==='ga'?(o.pag?'Gasto · pagado':'Gasto · sin pagar'):o.tipo==='ev'?('Evento'+(o.h?' · '+esc(o.h):'')+(o.f&&o.f>o.d?' · hasta el '+o.f:'')):'Nota del mes';
+    const dot=o.tipo==='ev'?'<i class="tag k-'+(o.k||'lav')+'"></i>':o.tipo==='ga'?'<i class="tag" style="background:#f2a07b"></i>':'<i class="tag" style="background:var(--line)"></i>';
+    return '<li><button data-i="'+i+'"><span class="dt">'+dt+'</span><span class="tx">'+dot+hl(o.t,words[0])+'<small>'+sub+'</small></span><span class="am">'+(o.monto?esc(o.monto):'')+'</span></button></li>'}).join('');
+}
+async function openSearch(){$('srch').classList.remove('hide');$('sQ').focus();
+  if(!IDX||Date.now()-IDXt>120000){$('sI').textContent='Preparando la búsqueda…';try{await buildIndex()}catch(e){$('sI').textContent='No pude cargar todo para buscar. Probá de nuevo con conexión.';return}}
+  runSearch()}
+function closeSearch(){$('srch').classList.add('hide');document.activeElement&&document.activeElement.blur()}
+$('buscar').onclick=openSearch;$('sX').onclick=closeSearch;
+$('sQ').oninput=()=>{clearTimeout(sTimer);sTimer=setTimeout(runSearch,120)};
+$('sQ').onkeydown=e=>{if(e.key==='Enter')$('sQ').blur()};
+$('sF').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;sFil=b.dataset.f;for(const x of $('sF').children)x.setAttribute('aria-pressed',x===b);runSearch()};
+$('sR').onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=sHits[+b.dataset.i];if(!o)return;
+  let y=o.y,m=o.m,d=o.d||1;
+  if(y==null){const t=new Date();y=TY;if(m==null)m=TM;if(new Date(y,m,d)<new Date(TY,TM,TD))y++}
+  closeSearch();view='mes';selD=Math.min(d,nDays(y,m));setMonth(y,m);if(o.d)openSheet();
+  else if(o.tipo==='ga'||o.tipo==='no'){const c=$(o.tipo==='ga'?'cG':'cN');c&&setTimeout(()=>c.scrollIntoView({behavior:'smooth',block:'start'}),150)}};
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('srch').classList.contains('hide'))closeSearch()});
+/* ---------- Deslizar con el dedo para cambiar de mes (o de día / año) ---------- */
+let tx0=null,ty0=0,tt0=0;
+for(const id of ['vMes','vDia','vAnio']){const el=$(id);
+  el.addEventListener('touchstart',e=>{if(e.touches.length!==1){tx0=null;return}tx0=e.touches[0].clientX;ty0=e.touches[0].clientY;tt0=Date.now()},{passive:true});
+  el.addEventListener('touchend',e=>{if(tx0==null)return;const t=e.changedTouches[0],dx=t.clientX-tx0,dy=t.clientY-ty0;tx0=null;
+    if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(dy)*1.5||Date.now()-tt0>800)return;
+    swiped=Date.now();const dir=dx<0?1:-1;step(dir);
+    const v=$(view==='mes'?'vMes':view==='dia'?'vDia':'vAnio');v.classList.remove('slideL','slideR');void v.offsetWidth;v.classList.add(dir>0?'slideL':'slideR')},{passive:true});
+}
+let swiped=0;
 let rt=null;addEventListener('resize',()=>{clearTimeout(rt);rt=setTimeout(()=>{if(view==='mes')renderCal()},150)});
 
 calcCycle();render();
