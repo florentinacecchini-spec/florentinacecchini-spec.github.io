@@ -160,7 +160,7 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 <p class="cbig" id="cNow">Todavía no marcaste ningún período.</p>
 <p class="sum" id="cNext"></p>
 <div class="crow"><label>Dura <input id="cDur" type="number" min="2" max="10"> días</label><label>Ciclo <input id="cLen" type="number" min="18" max="45"> días</label><span id="cAvg"></span></div>
-<div class="chips" id="cL"></div>
+<div class="crow"><label>Buscar una fecha <input id="cQ" type="date" style="width:auto"></label></div><p class="sum" id="cQR"></p>
 <p class="sum">Para marcar cuándo te vino, tocá el día en el calendario y elegí "Me vino este día".</p>
 </section>
 <section class="card"><div class="head"><h2>Copia de seguridad</h2><span class="sum" id="who"></span></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="big" id="bkE" style="flex:1 1 150px">Guardar copia</button><label class="big" style="flex:1 1 150px;display:grid;place-items:center;background:var(--sky);cursor:pointer">Importar copia<input type="file" id="bkI" accept=".json,application/json" hidden></label></div><p class="sum" id="bkS">Funciona sin internet: lo que anotes se sincroniza cuando vuelve la señal.</p><button id="outB" style="margin-top:8px;border:0;background:none;color:var(--mut);font-weight:700;text-decoration:underline">Cerrar sesión</button></section>
@@ -368,7 +368,7 @@ function renderCycle(){
   else{const [,tx]=cycText(t);$('cNow').textContent=tx||('Último período: '+nice(CY.starts[CY.starts.length-1]));
     const nx=[...CY.starts.map(s=>s),...[...CY.pred]].filter(s=>s>t&&!CY.pred.has(s-1)&&!CY.per.has(s-1)).sort((a,b)=>a-b)[0];
     $('cNext').textContent=nx?'Próximo período estimado: '+nice(nx)+' (en '+(nx-t)+' días)':''}
-  $('cL').innerHTML=CY.starts.slice().reverse().slice(0,12).map(s=>'<span>'+esc(nice(s)+' '+new Date(s*864e5).getUTCFullYear())+'<button data-rm="'+isoDn(s)+'" aria-label="Quitar">×</button></span>').join('');
+  cycQuery();
 }
 async function loadYear(){
   if(yearY===Y)return renderYear();
@@ -480,7 +480,13 @@ async function saveRec(){if(local){try{localStorage.setItem('org-rec',JSON.strin
 let cwr=false;async function saveCal(){if(!calRef||cwr)return;cwr=true;try{await calRef.set({eventos:JSON.parse(JSON.stringify(calEv))})}catch(e){$('status').textContent='No se pudo guardar el cambio.'}cwr=false}
 $('evT').oninput=()=>$('evErr').textContent='';
 $('pB').onclick=()=>{const iso=key()+'-'+pad(selD);cyc.inicios=cyc.inicios.includes(iso)?cyc.inicios.filter(x=>x!==iso):cyc.inicios.concat(iso).sort();saveCyc()};
-$('cL').onclick=e=>{const b=e.target.closest('[data-rm]');if(!b)return;cyc.inicios=cyc.inicios.filter(x=>x!==b.dataset.rm);saveCyc()};
+function cycQuery(){const v=$('cQ').value,o=$('cQR');if(!v){o.textContent='';return}
+  const n=dnIso(v),yr=new Date(n*864e5).getUTCFullYear(),[,tx]=cycText(n),last=CY.starts.filter(s=>s<=n).pop();
+  let r=nice(n)+' '+yr+': '+(tx||'sin datos del ciclo');
+  if(last!==undefined&&last!==n)r+='. Te había venido el '+nice(last)+' '+new Date(last*864e5).getUTCFullYear()+' (hace '+(n-last)+' días)';
+  else if(last===n)r+='. Ese día te vino';
+  o.textContent=r+'.'}
+$('cQ').oninput=cycQuery;
 $('cDur').onchange=()=>{const v=+$('cDur').value;if(v>=2&&v<=10){cyc.dur=v;saveCyc()}};
 $('cLen').onchange=()=>{const v=+$('cLen').value;if(v>=18&&v<=45){cyc.len=v;saveCyc()}};
 $('fG').onsubmit=e=>{e.preventDefault();const c=$('gC').value.trim(),d=+$('gD').value;
