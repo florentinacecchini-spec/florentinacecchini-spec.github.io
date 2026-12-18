@@ -71,7 +71,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .fg{position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-auto-rows:16px;row-gap:2px;padding:28px 0 18px;pointer-events:none}
 .bar{font-size:11px;font-weight:800;line-height:16px;padding:0 4px;margin:0 2px;white-space:nowrap;overflow:hidden;color:var(--bar-ink);border-radius:2px}
 .bar.s{border-top-left-radius:9px;border-bottom-left-radius:9px}.bar.e{border-top-right-radius:9px;border-bottom-right-radius:9px}
-.k-lav{background:var(--lav)}.k-sky{background:var(--sky)}.k-mint{background:var(--mint)}.k-peach{background:var(--peach)}.k-pink{background:var(--pink)}.k-butter{background:var(--butter)}
+.k-gcal{background:light-dark(#ffffff,#1f2430);box-shadow:inset 0 0 0 1.5px #4285f4}.k-lav{background:var(--lav)}.k-sky{background:var(--sky)}.k-mint{background:var(--mint)}.k-peach{background:var(--peach)}.k-pink{background:var(--pink)}.k-butter{background:var(--butter)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--mut);padding:8px 4px 0;font-weight:700}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:5px;vertical-align:-2px}
 @media(max-width:600px){.wrap{padding-left:3px;padding-right:3px}.cal{border-radius:12px}.week{min-height:118px}.bar{font-size:9.5px;font-weight:700;padding:0 2px;margin:0 1px;line-height:14px;letter-spacing:-.1px}.fg{grid-auto-rows:14px;row-gap:2px;padding-top:26px;padding-bottom:16px}.n{font-size:12.5px;min-width:22px;height:22px}}
@@ -113,6 +113,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 </style>
 <section id="vAnio" class="hide"><div class="yr" id="yr"></div><div class="ysum"><h2 id="ysT">Gastos del año</h2><div class="sum" id="ysS"></div><div id="ysL"></div></div></section>
 <div class="status" id="status">Cargando…</div>
+<div class="gcal hide" id="gcalBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:4px 4px 0"><button id="gcalB" style="height:36px;border:0;border-radius:18px;padding:0 14px;font-weight:800;background:light-dark(#ffffff,#1f2430);color:var(--bar-ink);box-shadow:inset 0 0 0 1.5px #4285f4">Conectar Google Calendar</button><span class="status" id="gcalS" style="padding:0"></span></div>
 <div class="card hide" id="imp" hidden style="background:var(--sky);border:0"><div class="head"><h2 style="color:var(--bar-ink)">Traer tu calendario</h2></div><p class="sum" id="impT" style="color:var(--bar-ink)"></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="big" id="impB" style="flex:1 1 180px;background:var(--bg)">Importar ahora</button><button class="big" id="impN" style="flex:0 1 120px;background:none;color:var(--bar-ink)">Ahora no</button></div></div>
 
 <style>
@@ -251,7 +252,7 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 <script>window.FB_CONFIG={apiKey:"AIzaSyADv8YjPjQGXMY4mcIevhrugQTginsp5UI",authDomain:"florentinacecchini-spec.github.io",projectId:"mi-organizador-flor",storageBucket:"mi-organizador-flor.firebasestorage.app",messagingSenderId:"1055655433719",appId:"1:1055655433719:web:08dbcbe0d46c9cffd84af2"};</script>
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
-import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,onAuthStateChanged,signOut,setPersistence,indexedDBLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
+import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,reauthenticateWithPopup,reauthenticateWithRedirect,onAuthStateChanged,signOut,setPersistence,indexedDBLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
 import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,getDocFromCache,getDocsFromCache,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const CFG=window.FB_CONFIG,OWNER='florentinacecchini@gmail.com';
 const app=initializeApp(CFG),auth=getAuth(app);
@@ -265,11 +266,15 @@ async function gq(c){let q;try{q=await getDocs(c)}catch(e){try{q=await getDocsFr
 function mk(uid){const p=path=>['u',uid,...path.split('/')];
   const dref=path=>{const r=doc(fs,...p(path));return{id:r.id,path,get:()=>gd(r),set:d=>soft(setDoc(r,d)),update:d=>soft(updateDoc(r,d)),delete:()=>soft(deleteDoc(r)),onSnapshot:(n,e)=>onSnapshot(r,{includeMetadataChanges:true},s=>n(wrap(s)),e)}};
   return{doc:dref,collection:path=>{const c=collection(fs,...p(path));return{get:()=>gq(c)}}}}
-let res;window.FB={ready:new Promise(r=>res=r),out:()=>signOut(auth).then(()=>location.reload())};
+let res;window.FB={ready:new Promise(r=>res=r),out:()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('org-gcal')||k==='org-gtok').forEach(k=>localStorage.removeItem(k))}catch(e){}return signOut(auth).then(()=>location.reload())}};
+const GSCOPE='https://www.googleapis.com/auth/calendar.readonly';
+const keepTok=r=>{try{const c=r&&GoogleAuthProvider.credentialFromResult(r);if(c&&c.accessToken){localStorage.setItem('org-gtok',JSON.stringify({t:c.accessToken,x:Date.now()+50*60e3}));localStorage.setItem('org-gcal-on','1');dispatchEvent(new Event('gtok'))}}catch(e){}return r};
+window.FB.calTok=async()=>{const u=auth.currentUser;if(!u)throw new Error('sin-usuario');const pr=new GoogleAuthProvider();pr.addScope(GSCOPE);pr.setCustomParameters({login_hint:OWNER});
+  try{keepTok(await reauthenticateWithPopup(u,pr))}catch(e){if(e&&/popup-blocked|operation-not-supported/.test(e.code||'')){await reauthenticateWithRedirect(u,pr);return}throw e}};
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 document.getElementById('gBtn').onclick=async()=>{const pr=new GoogleAuthProvider();pr.setCustomParameters({prompt:'select_account',login_hint:OWNER});
   try{await signInWithPopup(auth,pr)}catch(e){if(e&&/popup/.test(e.code||''))signInWithRedirect(auth,pr);else document.getElementById('lErr').textContent='No se pudo entrar. Probá de nuevo.'}};
-getRedirectResult(auth).catch(()=>{});
+getRedirectResult(auth).then(keepTok).catch(()=>{});
 onAuthStateChanged(auth,u=>{if(!u)return;
   if((u.email||'').toLowerCase()!==OWNER){document.getElementById('lErr').textContent='Esta app es solo para '+OWNER+'.';signOut(auth);return}
   document.getElementById('login').style.display='none';document.getElementById('appw').classList.remove('hide');
@@ -301,7 +306,7 @@ const uid=()=>Math.random().toString(36).slice(2,10);
 const num=v=>parseFloat(String(v||'').replace(/\./g,'').replace(',','.'))||0;
 const fmt=(n,mo)=>(mo==='USD'?'USD ':'$ ')+Number(n||0).toLocaleString('es-AR',{maximumFractionDigits:2});
 let COLX={};
-const colOf=e=>{const t=String(e.t||'').trim().toLowerCase();if(COLX[t]&&COL.includes(COLX[t]))return COLX[t];const r=typeof rec!=='undefined'&&rec.find(x=>x.freq==='cada'&&String(x.t).trim().toLowerCase()===t);if(r&&COL.includes(r.k))return r.k;return COL.includes(e.k)?e.k:(OLD[e.cat]||'lav')};
+const colOf=e=>{if(e.g)return 'gcal';const t=String(e.t||'').trim().toLowerCase();if(COLX[t]&&COL.includes(COLX[t]))return COLX[t];const r=typeof rec!=='undefined'&&rec.find(x=>x.freq==='cada'&&String(x.t).trim().toLowerCase()===t);if(r&&COL.includes(r.k))return r.k;return COL.includes(e.k)?e.k:(OLD[e.cat]||'lav')};
 const endOf=e=>Math.max(+e.d||1,+e.f||+e.d||1);
 const clean=d=>({eventos:Array.isArray(d?.eventos)?d.eventos:[],gastos:Array.isArray(d?.gastos)?d.gastos:[],notas:typeof d?.notas==='string'?d.notas:''});
 
@@ -315,7 +320,8 @@ function occ(y,m){const out=[],days=nDays(y,m);
     else if(r.freq==='cada'&&+r.n>0){for(let d=1-sp;d<=days;d++){const x=dn(y,m,d);if(x>=st&&(x-st)%+r.n===0){const a=Math.max(d,1);out.push({id:'r:'+r.id,d:a,f:Math.min(d+sp,days),t:r.t,h:r.h||'',k:r.k,rec:'cada'})}}}
     else if(r.freq==='semanal')for(let d=1;d<=days;d++)if(new Date(y,m,d).getDay()===+r.wd)add(d)}
   return out}
-const allEv=()=>data.eventos.concat(calEv,occ(Y,M));
+let gEv=[];
+const allEv=()=>data.eventos.concat(calEv,occ(Y,M),gEv);
 let CY={per:new Set(),pred:new Set(),fer:new Set(),starts:[],avg:28};
 function calcCycle(){
   const st=[...new Set(cyc.inicios.filter(s=>/^\d{4}-\d\d-\d\d$/.test(s)))].map(dnIso).sort((a,b)=>a-b);
@@ -368,7 +374,7 @@ function renderCal(){
 function dayItems(d){
   const ev=allEv().filter(e=>+e.d<=d&&endOf(e)>=d).sort((a,b)=>String(a.h||'99').localeCompare(String(b.h||'99')));
   const g=data.gastos.filter(x=>+x.d===d);
-  return ev.map(e=>'<li class="k-'+colOf(e)+'"><button type="button" class="t" data-ed="'+esc(e.id)+'">'+esc((e.h?e.h+' · ':'')+e.t)+'</button><span class="r">'+esc(e.rec?REP[e.rec]||'':(endOf(e)>+e.d?e.d+' al '+endOf(e):''))+'</span><button type="button" class="x" data-del-ev="'+esc(e.id)+'" aria-label="Borrar">×</button></li>').join('')+
+  return ev.map(e=>e.g?'<li class="k-gcal"><span class="t">'+esc((e.h?e.h+' · ':'')+e.t)+'</span><span class="r" style="padding-right:10px">Google Calendar</span></li>':'<li class="k-'+colOf(e)+'"><button type="button" class="t" data-ed="'+esc(e.id)+'">'+esc((e.h?e.h+' · ':'')+e.t)+'</button><span class="r">'+esc(e.rec?REP[e.rec]||'':(endOf(e)>+e.d?e.d+' al '+endOf(e):''))+'</span><button type="button" class="x" data-del-ev="'+esc(e.id)+'" aria-label="Borrar">×</button></li>').join('')+
     g.map(x=>'<li class="k-peach"><span class="t">'+esc('$ '+x.c+(x.m?' · '+fmt(num(x.m),x.mo):'')+(x.p?' · pagado':''))+'</span></li>').join('');
 }
 function renderDay(){
@@ -454,6 +460,7 @@ let cw=false;async function saveCyc(){calcCycle();render();
   if(!cref||cw)return;cw=true;try{await cref.set(JSON.parse(JSON.stringify(cyc)))}catch(e){$('status').textContent='No se pudo guardar el ciclo.'}cw=false}
 function open(){
   if(unsub){unsub();unsub=null}
+  gCache();gLoad();
   data=clean(yearY===Y&&year[M]?year[M]:{});render();
   if(local||!db){try{data=clean(JSON.parse(localStorage.getItem('org-'+key())||'{}'))}catch(e){data=clean({})}render();return}
   if(cunsub){cunsub();cunsub=null}calEv=[];calRef=db.doc('cal/'+key());cunsub=calRef.onSnapshot(c=>{calEv=c.exists&&Array.isArray(c.data().eventos)?c.data().eventos:[];cyear[M]=calEv;render()},()=>{});
@@ -591,7 +598,7 @@ calcCycle();render();
 (async()=>{while(!window.FB)await new Promise(r=>setTimeout(r,50));db=await window.FB.ready;
   if(!db){local=true;$('status').textContent='Modo sin conexión: lo que anotes queda solo en este dispositivo.';try{rec=JSON.parse(localStorage.getItem('org-rec')||'[]')}catch(e){}try{const c=JSON.parse(localStorage.getItem('org-ciclo')||'null');if(c)cyc=Object.assign(cyc,c)}catch(e){}calcCycle()}
   else{db.doc('meta/colores').onSnapshot(s=>{COLX=s.exists&&s.data().porTitulo&&typeof s.data().porTitulo==='object'?s.data().porTitulo:{};render()},()=>{});recRef=db.doc('recurrentes/lista');recRef.onSnapshot(s=>{rec=s.exists&&Array.isArray(s.data().items)?s.data().items:[];render()},()=>{});cref=db.doc('ciclo/datos');cref.onSnapshot(s=>{if(s.exists){const d=s.data();cyc={inicios:Array.isArray(d.inicios)?d.inicios.filter(x=>typeof x==='string'):[],dur:+d.dur||5,len:+d.len||28}}calcCycle();render()},()=>{})}
-  open()})();
+  open();gShow()})();
 async function autoImport(){
   try{const m=await db.doc('meta/calImport').get();if(m.exists)return;
     const r=await fetch(new URL('cal-historial.json',location.href));if(!r.ok)return;const C=await r.json();const ks=Object.keys(C).sort().reverse();let i=0;
@@ -635,6 +642,40 @@ $('impB').onclick=async()=>{if(!CAL||!db)return;const b=$('impB');b.disabled=tru
     await db.doc('meta/importCal').set({hecho:true,cuando:new Date().toISOString()});
     yearY=null;$('imp').classList.add('hide');$('status').textContent='Listo: tu calendario quedó importado.';render()}
   catch(e){b.disabled=false;b.textContent='Reintentar';$('impT').textContent='Se cortó la importación en '+ks[i-1]+'. Tocá reintentar: sigue desde donde quedó, sin duplicar.'}};
+
+// ---- Google Calendar (solo lectura) ----
+const gTok=()=>{try{const o=JSON.parse(localStorage.getItem('org-gtok')||'null');return o&&o.x>Date.now()?o.t:null}catch(e){return null}};
+const gOn=()=>{try{return localStorage.getItem('org-gcal-on')==='1'}catch(e){return false}};
+function gCache(){try{gEv=JSON.parse(localStorage.getItem('org-gcal-'+key())||'[]')}catch(e){gEv=[]}}
+function gShow(){const B=$('gcalBar'),b=$('gcalB');if(!db||local){B.classList.add('hide');return}
+  if(!gOn()){b.textContent='Conectar Google Calendar';b.style.display='';B.classList.remove('hide');return}
+  if(!gTok()){b.textContent='Actualizar Google Calendar';b.style.display='';B.classList.remove('hide');return}
+  b.style.display='none';if(!$('gcalS').textContent)B.classList.add('hide')}
+function gMap(it,y,m){if(!it||it.status==='cancelled')return null;const s=it.start||{},e=it.end||{},days=nDays(y,m);let sd,ed,h='';
+  if(s.date){const[a1,b1,c1]=s.date.split('-').map(Number);sd=new Date(a1,b1-1,c1);const[a2,b2,c2]=(e.date||s.date).split('-').map(Number);ed=new Date(a2,b2-1,c2-1);if(ed<sd)ed=sd}
+  else if(s.dateTime){sd=new Date(s.dateTime);ed=new Date(e.dateTime||s.dateTime);if(ed>sd)ed=new Date(ed.getTime()-1);if(ed<sd)ed=sd;h=pad(sd.getHours())+':'+pad(sd.getMinutes())}
+  else return null;
+  const d0=dn(y,m,1),a=dn(sd.getFullYear(),sd.getMonth(),sd.getDate())-d0+1,b=dn(ed.getFullYear(),ed.getMonth(),ed.getDate())-d0+1;
+  if(b<1||a>days)return null;
+  return{id:'g:'+it.id+':'+a,d:Math.max(a,1),f:Math.min(b,days),t:String(it.summary||'(sin título)'),h:a>=1?h:'',k:'gcal',g:1}}
+let gBusy='';
+async function gLoad(){const y=Y,m=M,k=key(y,m),t=gTok();gShow();if(!t||!db||local||gBusy===k)return;gBusy=k;
+  const u='https://www.googleapis.com/calendar/v3/calendars/primary/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin='+encodeURIComponent(new Date(y,m,1).toISOString())+'&timeMax='+encodeURIComponent(new Date(y,m+1,1).toISOString());
+  try{const r=await fetch(u,{headers:{Authorization:'Bearer '+t}});
+    if(r.status===401){try{localStorage.removeItem('org-gtok')}catch(e){}return}
+    if(!r.ok){let msg='';try{msg=((await r.json()).error||{}).message||''}catch(e){}
+      $('gcalS').textContent=/has not been used|is disabled|not been enabled/i.test(msg)?'Falta activar la API de Google Calendar en Google Cloud.':'No pude traer Google Calendar ahora.';return}
+    const j=await r.json(),evs=(j.items||[]).map(it=>gMap(it,y,m)).filter(Boolean);
+    try{localStorage.setItem('org-gcal-'+k,JSON.stringify(evs))}catch(e){}
+    $('gcalS').textContent='';if(key()===k){gEv=evs;render()}}
+  catch(e){}finally{gBusy='';gShow()}}
+$('gcalB').onclick=async()=>{const S=$('gcalS');S.textContent='Abriendo Google…';$('gcalBar').classList.remove('hide');
+  try{await window.FB.calTok();S.textContent='';gLoad()}
+  catch(e){S.textContent=e&&/popup-closed|cancelled-popup/.test(e.code||'')?'':'No se pudo conectar Google Calendar. Probá de nuevo.'}
+  gShow()};
+addEventListener('gtok',()=>{if(db)gLoad()});
+addEventListener('online',()=>{if(db)gLoad()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&db)gLoad()});
 
 // ---- dictado por voz ----
 function vozParse(raw,today){
