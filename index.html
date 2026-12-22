@@ -336,6 +336,7 @@ function calcCycle(){
   CY={per,pred,fer,starts:st,avg,dur};
 }
 const cycCls=n=>CY.per.has(n)?'per':CY.pred.has(n)?'pred':CY.fer.has(n)?'fer':'';
+const HEART='\u{1F9E1}',isH=e=>String(e.t||'').trim()===HEART;let HZ=[],hRef=null;function heartSet(evs,y,m){const p=y+'-'+pad(m+1)+'-',s=new Set(HZ.filter(x=>x.startsWith(p)).map(x=>+x.slice(8)));evs.forEach(e=>{if(isH(e))s.add(+e.d)});return s}function saveH(){if(local){try{localStorage.setItem('org-corazon',JSON.stringify(HZ))}catch(e){}}else if(hRef)hRef.set({dias:HZ}).catch(()=>{$('status').textContent='No se pudo guardar el coraz\u00f3n.'})}function updH(){const b=$('hB');if(!b)return;const h=heartSet(allEv(),Y,M).has(selD);b.textContent=h?'Quitar '+HEART:HEART+' Marcar este d\u00eda';b.setAttribute('aria-pressed',h)}document.head.insertAdjacentHTML('beforeend','<style>.hrt{font-size:9px;line-height:1;margin-left:1px}.hbtn{background:#ffc999!important;color:#3a2410!important;margin-left:6px}.hbtn[aria-pressed=true]{background:#ff9a3c!important;color:#fff!important}</style>');$('pB').insertAdjacentHTML('afterend','<button class="pbtn hbtn" id="hB" type="button" aria-pressed="false"></button>');document.querySelector('.legend').insertAdjacentHTML('beforeend','<span>'+HEART+' Coraz\u00f3n</span>');$('hB').onclick=()=>{const iso=key()+'-'+pad(selD);if(heartSet(allEv(),Y,M).has(selD)){HZ=HZ.filter(x=>x!==iso);const on=e=>isH(e)&&+e.d===selD;if(calEv.some(on)){calEv=calEv.filter(e=>!on(e));cyear[M]=calEv;saveCal()}if(data.eventos.some(on)){data.eventos=data.eventos.filter(e=>!on(e));save()}}else HZ=HZ.concat(iso).sort();saveH();render()};const _rs=renderSheet;renderSheet=function(){_rs();updH()};const _rc=renderCal;renderCal=function(){_rc();const hs=heartSet(allEv(),Y,M);document.querySelectorAll('#cal .cell[data-d]:not(.out)').forEach(c=>{if(hs.has(+c.dataset.d)){const n=c.querySelector('.n');if(n&&!n.querySelector('.hrt'))n.insertAdjacentHTML('beforeend','<span class="hrt">'+HEART+'</span>')}})};(function hw(){if(local){try{HZ=JSON.parse(localStorage.getItem('org-corazon')||'[]')}catch(e){}render();return}if(!db)return setTimeout(hw,300);hRef=db.doc('meta/corazon');hRef.onSnapshot(s=>{HZ=s.exists&&Array.isArray(s.data().dias)?s.data().dias.filter(x=>typeof x==='string'):[];render()},()=>{})})();
 function cycText(n){
   const last=CY.starts.filter(s=>s<=n).pop();
   if(CY.per.has(n))return['per','Período · día '+(n-last+1)];
@@ -353,7 +354,7 @@ function title(){
 function renderCal(){
   const first=(new Date(Y,M,1).getDay()+6)%7,days=nDays(),prev=new Date(Y,M,0).getDate();
   const weeks=Math.ceil((first+days)/7),isNow=Y===TY&&M===TM,MAXL=innerWidth<600?5:6;
-  const evs=allEv().sort((a,b)=>(+a.d-+b.d)||(endOf(b)-endOf(a)));
+  const evs=allEv().filter(e=>!isH(e)).sort((a,b)=>(+a.d-+b.d)||(endOf(b)-endOf(a)));
   let h='';
   for(let w=0;w<weeks;w++){
     const s0=w*7-first+1,s6=s0+6,hidden=Array(7).fill(0),lanes=[],segs=[];let cells='';
