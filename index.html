@@ -241,6 +241,7 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 <ul class="evl" id="evL"></ul>
 <form id="fEv">
 <textarea id="evT" placeholder="Escribí lo que quieras: vacaciones, turno, cumple…" aria-label="Qué pasa"></textarea>
+<div class="row"><label for="evD">Fecha</label><input id="evD" type="date" required></div>
 <div class="sw" id="sw" aria-label="Color"></div>
 <div class="row"><label for="evF">Hasta el</label><select id="evF"></select><label for="evH">Hora</label><input id="evH" type="time"></div>
 <div class="row"><label for="evR">Repetir</label><select id="evR"><option value="no">No se repite</option><option value="semanal">Cada semana</option><option value="mensual">Cada mes</option><option value="anual">Cada año</option><option value="cada" hidden>Ciclo fijo de días</option></select></div>
@@ -253,7 +254,7 @@ textarea{width:100%;min-height:100px;border:1px solid var(--line);border-radius:
 <script type="module">
 import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,getRedirectResult,reauthenticateWithPopup,reauthenticateWithRedirect,onAuthStateChanged,signOut,setPersistence,indexedDBLocalPersistence} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
-import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,getDocFromCache,getDocsFromCache,setDoc,updateDoc,deleteDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
+import {initializeFirestore,persistentLocalCache,persistentMultipleTabManager,doc,collection,getDoc,getDocs,getDocFromCache,getDocsFromCache,setDoc,updateDoc,deleteDoc,onSnapshot,writeBatch,arrayUnion} from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
 const CFG=window.FB_CONFIG,OWNER='florentinacecchini@gmail.com';
 const app=initializeApp(CFG),auth=getAuth(app);
 const fs=initializeFirestore(app,{localCache:persistentLocalCache({tabManager:persistentMultipleTabManager()})});
@@ -265,7 +266,8 @@ async function gd(r){try{return wrap(await getDoc(r))}catch(e){try{return wrap(a
 async function gq(c){let q;try{q=await getDocs(c)}catch(e){try{q=await getDocsFromCache(c)}catch(e2){return{docs:[],size:0,empty:true}}}return{docs:q.docs.map(wrap),size:q.size,empty:q.empty}}
 function mk(uid){const p=path=>['u',uid,...path.split('/')];
   const dref=path=>{const r=doc(fs,...p(path));return{id:r.id,path,get:()=>gd(r),set:d=>soft(setDoc(r,d)),update:d=>soft(updateDoc(r,d)),delete:()=>soft(deleteDoc(r)),onSnapshot:(n,e)=>onSnapshot(r,{includeMetadataChanges:true},s=>n(wrap(s)),e)}};
-  return{doc:dref,collection:path=>{const c=collection(fs,...p(path));return{get:()=>gq(c)}}}}
+  const mover=(de,resto,a,item)=>{const b=writeBatch(fs);if(de)b.set(doc(fs,...p(de)),resto,{merge:true});b.set(doc(fs,...p(a)),{eventos:arrayUnion(item)},{merge:true});return soft(b.commit())};
+  return{mover,doc:dref,collection:path=>{const c=collection(fs,...p(path));return{get:()=>gq(c)}}}}
 let res;window.FB={ready:new Promise(r=>res=r),out:()=>{try{Object.keys(localStorage).filter(k=>k.startsWith('org-gcal')||k==='org-gtok').forEach(k=>localStorage.removeItem(k))}catch(e){}return signOut(auth).then(()=>location.reload())}};
 const GSCOPE='https://www.googleapis.com/auth/calendar.readonly';
 const keepTok=r=>{try{const c=r&&GoogleAuthProvider.credentialFromResult(r);if(c&&c.accessToken){localStorage.setItem('org-gtok',JSON.stringify({t:c.accessToken,x:Date.now()+50*60e3}));localStorage.setItem('org-gcal-on','1');dispatchEvent(new Event('gtok'))}}catch(e){}return r};
@@ -429,9 +431,22 @@ function renderYear(){
 }
 function renderSheet(){const dt=new Date(Y,M,selD);$('shT').textContent=cap(DIAS[dt.getDay()])+' '+selD+' de '+MESES[M];$('evL').innerHTML=dayItems(selD);
   const iso=key()+'-'+pad(selD);$('pB').textContent=cyc.inicios.includes(iso)?'Quitar: me vino este día':'Me vino este día'}
+let durEv=0,recD='';
+const delDia=ev=>allEv().find(x=>x.id===ev.id&&+x.d<=selD&&endOf(x)>=selD)||ev;
+function fechaEv(){const v=$('evD').value;if(!/^\d{4}-\d\d-\d\d$/.test(v))return null;const[y,m,d]=v.split('-').map(Number);return{y,m:m-1,d}}
+function fillHasta(dur){durEv=dur;const q=fechaEv();if(!q)return;const n=nDays(q.y,q.m),end=Math.min(q.d+dur,n);let o='';for(let d=q.d;d<=n;d++)o+='<option value="'+d+'"'+(d===end?' selected':'')+'>'+d+' de '+MESES[q.m]+'</option>';$('evF').innerHTML=o}
+/* Pasa un evento a otro mes (o lo crea ahí) en un solo guardado, para que nunca se pierda ni se duplique */
+function moverEv(id,q,item){const k=key(q.y,q.m);
+  const enCal=!!id&&calEv.some(x=>x.id===id),col=enCal?'cal':'meses',old=id?(enCal?calEv:data.eventos).find(x=>x.id===id):null;
+  item=JSON.parse(JSON.stringify(Object.assign({},old,item,{id:id||uid()})));
+  if(old){if(enCal)calEv=calEv.filter(x=>x.id!==id);else data.eventos=data.eventos.filter(x=>x.id!==id)}
+  if(local){if(old)save();try{const o=clean(JSON.parse(localStorage.getItem('org-'+k)||'{}'));o.eventos.push(item);localStorage.setItem('org-'+k,JSON.stringify(o))}catch(e){}}
+  else if(db){if(old&&!enCal)pending=false;db.mover(old?col+'/'+key():null,JSON.parse(JSON.stringify(enCal?{eventos:calEv}:data)),col+'/'+k,item)}
+  yearY=null}
+function irA(q){selD=q.d;setMonth(q.y,q.m);fillForm(null)}
 function fillForm(e){
   editId=e?e.id:null;color=e?colOf(e):color;$('evT').value=e?e.t:'';$('evH').value=e&&e.h||'';
-  const start=e?+e.d:selD,end=e?endOf(e):selD;let o='';for(let d=start;d<=nDays();d++)o+='<option value="'+d+'"'+(d===end?' selected':'')+'>'+d+' de '+MESES[M]+'</option>';$('evF').innerHTML=o;
+  const start=e?+e.d:selD;$('evD').value=key()+'-'+pad(start);recD=e?$('evD').value:'';fillHasta(e?endOf(e)-start:0);
   $('sw').innerHTML=COL.map(c=>'<button type="button" class="k-'+c+'" data-c="'+c+'" aria-label="Color '+c+'" aria-pressed="'+(c===color)+'"></button>').join('');
   $('evR').value=e&&e.rec?e.rec:'no';$('evS').textContent=e?'Guardar cambios':'Guardar';$('evErr').textContent='';
 }
@@ -485,27 +500,32 @@ $('cal').onclick=e=>{if(Date.now()-swiped<400)return;const b=e.target.closest('[
 $('yr').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;view='mes';selD=1;setMonth(Y,+b.dataset.m)};
 $('dAdd').onclick=openSheet;
 $('dL').onclick=e=>{const d=e.target.closest('[data-del-ev]');if(d){delEv(d.dataset.delEv);return}
-  const ed=e.target.closest('[data-ed]');if(ed){const ev=allEv().find(x=>x.id===ed.dataset.ed);if(ev){openSheet();fillForm(ev)}}};
+  const ed=e.target.closest('[data-ed]');if(ed){const ev=allEv().find(x=>x.id===ed.dataset.ed);if(ev){openSheet();fillForm(delDia(ev))}}};
 $('shade').onclick=closeSheet;$('shX').onclick=closeSheet;
 addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 $('sw').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;color=b.dataset.c;for(const x of $('sw').children)x.setAttribute('aria-pressed',x===b)};
 $('evL').onclick=e=>{const d=e.target.closest('[data-del-ev]');if(d){if(editId===d.dataset.delEv)fillForm(null);delEv(d.dataset.delEv);return}
-  const ed=e.target.closest('[data-ed]');if(ed){const ev=allEv().find(x=>x.id===ed.dataset.ed);if(ev){fillForm(ev);$('evT').focus()}}};
+  const ed=e.target.closest('[data-ed]');if(ed){const ev=allEv().find(x=>x.id===ed.dataset.ed);if(ev){fillForm(delDia(ev));$('evT').focus()}}};
 $('fEv').onsubmit=e=>{e.preventDefault();const t=$('evT').value.trim();if(!t){$('evErr').textContent='Escribí algo primero.';return}
-  const f=+$('evF').value,h=$('evH').value;
+  const q=fechaEv();if(!q){$('evErr').textContent='Elegí una fecha.';return}
+  const f=+$('evF').value,h=$('evH').value,iso=$('evD').value,otro=q.y!==Y||q.m!==M;
   const rp=$('evR').value;
   if(rp!=='no'||(editId&&editId.startsWith('r:'))){
     if(editId&&!editId.startsWith('r:'))delEv(editId,true);
     if(rp==='no'){rec=rec.filter(x=>'r:'+x.id!==editId);saveRec();
-      data.eventos=data.eventos.concat({id:uid(),d:selD,f,t,h,k:color});save()}
-    else{const base=editId&&editId.startsWith('r:')?rec.find(x=>'r:'+x.id===editId):null,same=base&&base.freq===rp;
-      const item={id:base?base.id:uid(),t,h,k:color,freq:rp,m:same?base.m:M+1,d:same?base.d:selD,wd:same?base.wd:new Date(Y,M,selD).getDay(),n:same?base.n:undefined,span:same&&rp==='cada'?base.span:Math.max(0,f-selD),desde:base?base.desde:key()+'-'+pad(selD)};
+      if(otro)moverEv(null,q,{d:q.d,f,t,h,k:color});else{data.eventos=data.eventos.concat({id:uid(),d:q.d,f,t,h,k:color});save()}}
+    else{const base=editId&&editId.startsWith('r:')?rec.find(x=>'r:'+x.id===editId):null,same=base&&base.freq===rp,
+        dif=base&&recD?dnIso(iso)-dnIso(recD):0,sin=same&&!dif;
+      let desde=base?base.desde:iso;if(dif){if(rp==='cada')desde=isoDn((desde?dnIso(desde):0)+dif);else if(desde&&iso<desde)desde=iso}
+      const item={id:base?base.id:uid(),t,h,k:color,freq:rp,m:sin?base.m:q.m+1,d:sin?base.d:q.d,wd:sin?base.wd:new Date(q.y,q.m,q.d).getDay(),n:same?base.n:undefined,span:same&&rp==='cada'?base.span:Math.max(0,f-q.d),desde};
       rec=base?rec.map(x=>x.id===base.id?item:x):rec.concat(item);saveRec()}
-    render();fillForm(null);return}
-  if(editId&&calEv.some(x=>x.id===editId)){calEv=calEv.map(x=>x.id===editId?Object.assign({},x,{t,f,h,k:color}):x);saveCal()}
-  else{if(editId)data.eventos=data.eventos.map(x=>x.id===editId?Object.assign({},x,{t,f,h,k:color}):x);
-  else data.eventos=data.eventos.concat({id:uid(),d:selD,f,t,h,k:color});save()}
-  render();fillForm(null)};
+    irA(q);return}
+  if(otro){moverEv(editId,q,{t,d:q.d,f,h,k:color});irA(q);return}
+  if(editId&&calEv.some(x=>x.id===editId)){calEv=calEv.map(x=>x.id===editId?Object.assign({},x,{t,d:q.d,f,h,k:color}):x);saveCal()}
+  else{if(editId)data.eventos=data.eventos.map(x=>x.id===editId?Object.assign({},x,{t,d:q.d,f,h,k:color}):x);
+  else data.eventos=data.eventos.concat({id:uid(),d:q.d,f,t,h,k:color});save()}
+  irA(q)};
+$('evD').onchange=()=>{$('evErr').textContent='';fillHasta(durEv)};$('evF').onchange=()=>{const q=fechaEv();if(q)durEv=Math.max(0,+$('evF').value-q.d)};
 function delEv(id,quiet){if(id.startsWith('r:')){rec=rec.filter(x=>'r:'+x.id!==id);saveRec()}else if(calEv.some(x=>x.id===id)){calEv=calEv.filter(x=>x.id!==id);saveCal()}else{data.eventos=data.eventos.filter(x=>x.id!==id);save()}if(!quiet)render()}
 async function saveRec(){if(local){try{localStorage.setItem('org-rec',JSON.stringify(rec))}catch(e){}return}if(!recRef||rw)return;rw=true;try{await recRef.set({items:JSON.parse(JSON.stringify(rec))})}catch(e){$('status').textContent='No se pudo guardar el evento que se repite.'}rw=false}
 let cwr=false;async function saveCal(){if(!calRef||cwr)return;cwr=true;try{await calRef.set({eventos:JSON.parse(JSON.stringify(calEv))})}catch(e){$('status').textContent='No se pudo guardar el cambio.'}cwr=false}
