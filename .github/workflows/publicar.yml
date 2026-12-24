@@ -21,6 +21,7 @@ jobs:
         run: |
           mkdir -p site/__/auth
           cp index.html sw.js manifest.webmanifest icon-*.png site/
+          cp -r papanoel site/
           B=https://mi-organizador-flor.firebaseapp.com/__/auth
           curl -fsSL $B/handler -o site/__/auth/handler.html
           curl -fsSL $B/iframe -o site/__/auth/iframe.html
