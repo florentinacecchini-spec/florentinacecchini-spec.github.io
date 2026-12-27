@@ -808,5 +808,149 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('vz').classList.contains(
 
 }
 </script>
+<style>
+.vcajas>*:not(.tabs):not(#vCajas):not(style):not(script){display:none!important}
+#vCajas .top h1{font-size:clamp(24px,6.5vw,34px)}
+.cj-q{width:100%;height:46px;border:1px solid var(--line);border-radius:14px;padding:0 14px;font-size:16px;background:var(--soft);margin:2px 0 6px}
+.cj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:6px}
+.cj{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--bg)}
+.cj-ph{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;background:var(--soft)}
+.cj-ph button{flex:0 0 100%;height:210px;border:0;padding:0;background:var(--soft);scroll-snap-align:start}
+.cj-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.cj-noph{height:90px;display:grid;place-items:center;color:var(--mut);font-size:13px;font-weight:700;background:var(--soft)}
+.cj-b{padding:10px 12px 12px}
+.cj-h{display:flex;align-items:baseline;gap:8px}
+.cj-h h2{margin:0;font-size:19px;font-weight:800;flex:1}
+.cj-n{font-size:12px;color:var(--mut);font-weight:700}
+.cj-dots{font-size:12px;color:var(--mut);font-weight:700;margin:2px 0 4px}
+.cj ul{margin:6px 0 0;padding-left:18px;font-size:14.5px;line-height:1.45}
+.cj ul li{margin:1px 0}
+.cj-more{border:0;background:none;color:var(--sat);font-weight:800;padding:6px 0 0;font-size:14px}
+.cj-ed{height:36px;border:0;border-radius:18px;padding:0 14px;background:var(--lav);color:var(--bar-ink);font-weight:800}
+.cj-res{list-style:none;padding:0;margin:6px 0 0}
+.cj-res li{border-bottom:1px solid var(--line);padding:9px 2px;display:flex;gap:10px;align-items:baseline}
+.cj-res .w{flex:1}.cj-res .c{font-weight:800;color:var(--bar-ink);background:var(--mint);border-radius:10px;padding:1px 10px;font-size:13px;white-space:nowrap}
+.cj-res mark{background:var(--butter);color:inherit;border-radius:3px}
+.cj-load{margin-top:10px;background:var(--sky)}
+.cjv{position:fixed;inset:0;background:rgba(10,8,14,.92);z-index:9;display:flex;flex-direction:column}
+.cjv img{flex:1;min-height:0;width:100%;object-fit:contain}
+.cjv .bar2{display:flex;justify-content:space-between;align-items:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;color:#fff;font-weight:800}
+.cjv button{height:44px;min-width:44px;border:0;border-radius:22px;background:rgba(255,255,255,.16);color:#fff;font-weight:800;padding:0 14px}
+.cje{position:fixed;inset:0;z-index:9;background:var(--bg);overflow:auto;padding:calc(10px + env(safe-area-inset-top)) 14px calc(24px + env(safe-area-inset-bottom))}
+.cje .in{max-width:620px;margin:0 auto}
+.cje label{display:block;font-size:13px;font-weight:800;color:var(--mut);margin:12px 0 4px}
+.cje input[type=text],.cje textarea{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--soft);font-size:16px}
+.cje textarea{min-height:220px;line-height:1.5}
+.cje .fs{display:flex;gap:8px;flex-wrap:wrap}
+.cje .f{position:relative;width:96px;height:96px;border-radius:12px;overflow:hidden;background:var(--soft)}
+.cje .f img{width:100%;height:100%;object-fit:cover}
+.cje .f button{position:absolute;top:4px;right:4px;width:28px;height:28px;border:0;border-radius:14px;background:rgba(0,0,0,.6);color:#fff;font-weight:800}
+.cje .addf{width:96px;height:96px;border:2px dashed var(--line);border-radius:12px;display:grid;place-items:center;color:var(--mut);font-weight:800;font-size:13px;text-align:center;cursor:pointer}
+.cje .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+.cje .row .big{flex:1 1 160px}
+.cje .del{background:none;color:#c4567a;border:1px solid var(--line)}
+.cj-st{font-size:13px;color:var(--mut);min-height:18px;padding:4px 2px}
+@media(max-width:600px){.cj-grid{grid-template-columns:1fr}.cj-ph button{height:240px}}
+</style>
+<section id="vCajas" class="hide">
+<header class="top"><h1>Contenedores</h1><div class="nav"><button id="cjNew" aria-label="Agregar contenedor">+ Nuevo</button></div></header>
+<input class="cj-q" id="cjQ" type="search" placeholder="¿Dónde quedó…? Buscá una cosa" autocomplete="off" enterkeyhint="search" aria-label="Buscar en los contenedores">
+<div class="cj-st" id="cjSt"></div>
+<ul class="cj-res hide" id="cjR"></ul>
+<div class="cj-grid" id="cjG"></div>
+</section>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+let db=null,cajas=[],fotos={},loaded=false,open={};
+const appw=$('appw'),sec=$('vCajas');
+// mover la sección justo después de las pestañas
+document.querySelector('.tabs').after(sec);
+// pestaña nueva
+const tb=document.createElement('button');tb.dataset.v='cajas';tb.textContent='Cajas';tb.setAttribute('aria-pressed','false');document.querySelector('.tabs').appendChild(tb);
+let on=false;
+document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(!b)return;show(b.dataset.v==='cajas')});
+function show(v){on=v;appw.classList.toggle('vcajas',v);sec.classList.toggle('hide',!v);
+  for(const b of document.querySelectorAll('.tabs button'))if(v)b.setAttribute('aria-pressed',b===tb);else if(b===tb)b.setAttribute('aria-pressed','false');
+  if(v){scrollTo(0,0);load()}}
+window.CAJAS={on:()=>on};
+async function load(force){if(!db)return;if(loaded&&!force){draw();return}
+  $('cjSt').textContent='Cargando…';
+  const q=await db.collection('cajas').get();
+  cajas=q.docs.filter(d=>d.exists).map(d=>Object.assign({id:d.id},d.data())).sort((a,b)=>(a.o||0)-(b.o||0)||String(a.n).localeCompare(b.n));
+  loaded=true;$('cjSt').textContent='';draw();
+  for(const c of cajas)for(const f of (c.fotos||[]))if(!fotos[f])getFoto(f).then(draw)}
+async function getFoto(f){if(fotos[f])return fotos[f];const s=await db.doc('cajasfotos/'+f).get();fotos[f]=s.exists&&s.data().img||'';return fotos[f]}
+function draw(){
+  const q=norm($('cjQ').value.trim());
+  if(q.length>=2){const w=q.split(/\s+/);const hits=[];
+    for(const c of cajas)for(const it of (c.items||[]))if(w.every(x=>norm(it).includes(x)))hits.push({it,c});
+    for(const c of cajas)if(w.every(x=>norm(c.n).includes(x))&&!hits.some(h=>h.c===c))hits.unshift({it:'(el contenedor)',c});
+    $('cjR').classList.remove('hide');$('cjG').classList.add('hide');
+    $('cjR').innerHTML=hits.length?hits.map(h=>'<li><span class="w">'+hl(h.it,w[0])+'</span><span class="c">'+esc(h.c.n)+'</span></li>').join(''):'<li><span class="w">No está en ninguna lista. Puede estar en una caja sin foto o con otro nombre.</span></li>';
+    return}
+  $('cjR').classList.add('hide');$('cjG').classList.remove('hide');
+  if(!cajas.length){$('cjG').innerHTML='<div class="card" style="margin:0"><p class="empty" style="margin:0">Todavía no hay contenedores. Tocá <b>+ Nuevo</b> para sumar uno con su foto y la lista de lo que tiene adentro.</p></div>';return}
+  $('cjG').innerHTML=cajas.map(c=>{const fs=(c.fotos||[]);const its=c.items||[];const lim=open[c.id]?its.length:6;
+    const ph=fs.length?'<div class="cj-ph">'+fs.map((f,i)=>'<button data-ver="'+c.id+'" data-i="'+i+'" aria-label="Ver foto '+(i+1)+' de '+esc(c.n)+'">'+(fotos[f]?'<img src="'+fotos[f]+'" alt="">':'')+'</button>').join('')+'</div>':'<div class="cj-noph">Sin foto</div>';
+    return '<article class="cj">'+ph+'<div class="cj-b"><div class="cj-h"><h2>'+esc(c.n)+'</h2><button class="cj-ed" data-ed="'+c.id+'">Editar</button></div>'
+      +'<div class="cj-dots">'+its.length+(its.length===1?' cosa':' cosas')+(fs.length>1?' · '+fs.length+' fotos, deslizá para verlas':'')+'</div>'
+      +(its.length?'<ul>'+its.slice(0,lim).map(t=>'<li>'+esc(t)+'</li>').join('')+'</ul>':'')
+      +(its.length>6?'<button class="cj-more" data-mas="'+c.id+'">'+(open[c.id]?'Ver menos':'Ver las '+its.length)+'</button>':'')+'</div></article>'}).join('')}
+function hl(t,q){const n=norm(t);const i=n.indexOf(q);if(i<0)return esc(t);return esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+q.length))+'</mark>'+esc(t.slice(i+q.length))}
+$('cjQ').oninput=draw;
+$('cjG').onclick=e=>{const m=e.target.closest('[data-mas]');if(m){open[m.dataset.mas]=!open[m.dataset.mas];draw();return}
+  const ed=e.target.closest('[data-ed]');if(ed){edit(cajas.find(c=>c.id===ed.dataset.ed));return}
+  const v=e.target.closest('[data-ver]');if(v){ver(cajas.find(c=>c.id===v.dataset.ver),+v.dataset.i)}};
+$('cjNew').onclick=()=>edit(null);
+function ver(c,i){if(!c)return;const fs=c.fotos||[];let k=i;const d=document.createElement('div');d.className='cjv';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  const paint=()=>{d.innerHTML='<div class="bar2"><span>'+esc(c.n)+(fs.length>1?' · '+(k+1)+' de '+fs.length:'')+'</span><span style="display:flex;gap:6px">'+(fs.length>1?'<button data-p="-1" aria-label="Anterior">‹</button><button data-p="1" aria-label="Siguiente">›</button>':'')+'<button data-x>Cerrar</button></span></div><img src="'+(fotos[fs[k]]||'')+'" alt="Foto de '+esc(c.n)+'">'};
+  paint();d.onclick=e=>{const p=e.target.closest('[data-p]');if(p){k=(k+ +p.dataset.p+fs.length)%fs.length;paint();return}if(e.target.closest('[data-x]')||e.target===d)d.remove()};
+  document.body.appendChild(d)}
+function shrink(file){return new Promise((ok,ko)=>{const u=URL.createObjectURL(file);const im=new Image();im.onload=()=>{const M=1000,s=Math.min(1,M/Math.max(im.width,im.height));const cv=document.createElement('canvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);let q=.75,out=cv.toDataURL('image/jpeg',q);while(out.length>700000&&q>.35){q-=.1;out=cv.toDataURL('image/jpeg',q)}ok(out)};im.onerror=()=>{URL.revokeObjectURL(u);ko(new Error('foto'))};im.src=u})}
+function edit(c){const isNew=!c;c=c?JSON.parse(JSON.stringify(c)):{id:nid(),n:'Contenedor '+(cajas.length+1),items:[],fotos:[],o:(cajas.reduce((m,x)=>Math.max(m,x.o||0),0)+1)};
+  let fs=(c.fotos||[]).slice(),nuevas={};
+  const d=document.createElement('div');d.className='cje';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');
+  d.innerHTML='<div class="in"><div class="sh" style="display:flex;align-items:center;gap:8px"><h2 style="margin:0;flex:1;font-size:22px">'+(isNew?'Nuevo contenedor':'Editar contenedor')+'</h2><button class="cj-ed" data-x style="background:var(--soft);color:var(--ink)">Cancelar</button></div>'
+   +'<label for="cjN">Nombre</label><input type="text" id="cjN" value="'+esc(c.n)+'" autocomplete="off">'
+   +'<label>Fotos</label><div class="fs" id="cjF"></div>'
+   +'<label for="cjI">Qué hay adentro (una cosa por renglón)</label><textarea id="cjI" placeholder="Cargador del celu&#10;Toallas&#10;Tupper azul">'+esc((c.items||[]).join('\n'))+'</textarea>'
+   +'<div class="cj-st" id="cjE"></div><div class="row"><button class="big" id="cjS">Guardar</button>'+(isNew?'':'<button class="big del" id="cjD">Borrar contenedor</button>')+'</div></div>';
+  document.body.appendChild(d);
+  const pf=()=>{$('cjF').innerHTML=fs.map((f,i)=>'<div class="f"><img src="'+(nuevas[f]||fotos[f]||'')+'" alt=""><button data-rm="'+i+'" aria-label="Sacar foto">×</button></div>').join('')+'<label class="addf">+ Foto<input type="file" accept="image/*" multiple hidden id="cjA"></label>';
+    $('cjA').onchange=async e=>{const files=[...e.target.files];$('cjE').textContent='Preparando '+(files.length>1?'las fotos':'la foto')+'…';for(const f of files){try{const u=await shrink(f);const k=nid();nuevas[k]=u;fs.push(k)}catch(er){$('cjE').textContent='No pude leer una de las fotos.'}}$('cjE').textContent='';pf()}};
+  pf();
+  d.onclick=async e=>{if(e.target.closest('[data-x]')){d.remove();return}
+    const rm=e.target.closest('[data-rm]');if(rm){fs.splice(+rm.dataset.rm,1);pf();return}
+    if(e.target.id==='cjD'){if(!confirm('¿Borro "'+c.n+'" con sus fotos y su lista?'))return;
+      $('cjE').textContent='Borrando…';for(const f of (c.fotos||[]))await db.doc('cajasfotos/'+f).delete();await db.doc('cajas/'+c.id).delete();cajas=cajas.filter(x=>x.id!==c.id);d.remove();draw();return}
+    if(e.target.id==='cjS'){const n=$('cjN').value.trim()||'Contenedor';const items=$('cjI').value.split('\n').map(s=>s.replace(/^\s*[-•*·]\s*/,'').trim()).filter(Boolean);
+      $('cjE').textContent='Guardando…';e.target.disabled=true;
+      try{for(const k of Object.keys(nuevas))if(fs.includes(k)){await db.doc('cajasfotos/'+k).set({img:nuevas[k],c:c.id});fotos[k]=nuevas[k]}
+        for(const f of (c.fotos||[]))if(!fs.includes(f))await db.doc('cajasfotos/'+f).delete();
+        const rec={n,items,fotos:fs,o:c.o||1,t:Date.now()};await db.doc('cajas/'+c.id).set(rec);
+        const i=cajas.findIndex(x=>x.id===c.id);if(i>=0)cajas[i]=Object.assign({id:c.id},rec);else cajas.push(Object.assign({id:c.id},rec));
+        d.remove();draw()}catch(er){e.target.disabled=false;$('cjE').textContent='No se pudo guardar. Revisá la conexión y probá de nuevo.'}}};
+}
+// carga inicial desde Trello: el link trae la clave en el #, el archivo cifrado está en el sitio
+async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location.hash);if(!m)return;
+  history.replaceState(null,'',location.pathname+location.search);
+  tb.click();$('cjSt').textContent='Cargando tus contenedores de Trello…';
+  try{const kb=Uint8Array.from(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((m[1].length+3)%4)),c=>c.charCodeAt(0));
+    const r=await fetch(new URL('cajas-inicial.bin',location.href),{cache:'no-store'});if(!r.ok)throw new Error('archivo');
+    const buf=new Uint8Array(await r.arrayBuffer());const key=await crypto.subtle.importKey('raw',kb,'AES-GCM',false,['decrypt']);
+    const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},key,buf.slice(12));const D=JSON.parse(new TextDecoder().decode(plain));
+    let n=0;for(const c of D.cajas){const ex=await db.doc('cajas/'+c.id).get();if(ex.exists)continue;
+      const ids=[];for(let i=0;i<c.fotos.length;i++){const k=c.id+'f'+(i+1);await db.doc('cajasfotos/'+k).set({img:c.fotos[i],c:c.id});fotos[k]=c.fotos[i];ids.push(k)}
+      await db.doc('cajas/'+c.id).set({n:c.n,items:c.items,fotos:ids,o:c.o,t:Date.now()});n++;$('cjSt').textContent='Cargando… '+n+' de '+D.cajas.length}
+    await load(true);$('cjSt').textContent=n?'Listo: cargué '+n+' contenedores.':'Ya estaban cargados.'}
+  catch(e){console.warn(e);$('cjSt').textContent='No pude cargar los contenedores de Trello. Abrí el link de nuevo con conexión.'}}
+(async()=>{while(!window.FB)await new Promise(r=>setTimeout(r,50));db=await window.FB.ready;if(!db)return;carga()})();
+}
+</script>
+
 </body>
 </html>
