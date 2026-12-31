@@ -1062,7 +1062,7 @@ async function refresh(){
     catch{status.textContent='No se pudo eliminar el archivo. Probá de nuevo.'}
    }));
    note.append(summary,noteInput,actions);li.append(info,note);list.append(li);
-
+  }
   if(!rows.length){const empty=document.createElement('li');empty.textContent='Todavía no guardaste análisis.';list.append(empty)}
  }
  save.onclick=async()=>{
