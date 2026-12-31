@@ -959,6 +959,9 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
 #vAnalisis .lab-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
 #vAnalisis .lab-name{overflow-wrap:anywhere;font-weight:800}
 #vAnalisis .lab-date{display:block;color:var(--mut);font-size:13px}
+#vAnalisis .lab-note{display:grid;gap:5px;flex:1 1 230px}
+#vAnalisis .lab-note textarea{width:100%;min-height:58px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--soft);resize:vertical}
+#vAnalisis .lab-note-label{font-size:13px;font-weight:800}
 #vAnalisis .lab-actions button{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:6px 10px}
 @media(max-width:470px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 26%}}
 </style>
@@ -1001,7 +1004,27 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
    const name=document.createElement('span');name.className='lab-name';name.textContent=item.name;
    const date=document.createElement('small');date.className='lab-date';date.textContent='Guardado el '+new Date(item.saved).toLocaleDateString('es-AR');
    info.append(name,date);
+      const note=document.createElement('label');note.className='lab-note';
+   const noteLabel=document.createElement('span');noteLabel.className='lab-note-label';noteLabel.textContent='Nota';
+   const noteInput=document.createElement('textarea');noteInput.rows=2;noteInput.maxLength=2000;
+   noteInput.placeholder='Escribí una nota';noteInput.value=item.note??'';
+   note.append(noteLabel,noteInput);
    const actions=document.createElement('div');actions.className='lab-actions';
+   const saveNote=button('Guardar nota',async()=>{
+    const value=noteInput.value.trim();saveNote.disabled=true;
+    try{
+     await transaction('readwrite',store=>{
+      const req=store.get(item.id);
+      req.onsuccess=()=>{
+       if(!req.result){store.transaction.abort();return}
+       store.put({...req.result,note:value});
+      };
+     });
+     status.textContent='Nota guardada.';
+    }catch{status.textContent='No se pudo guardar la nota. Probá de nuevo.'}
+    finally{saveNote.disabled=false}
+   });
+   actions.append(saveNote);
    actions.append(button('Descargar',()=>{
     const a=document.createElement('a'), url=URL.createObjectURL(item.blob);
     a.href=url;a.download=item.name;document.body.append(a);a.click();a.remove();
@@ -1010,7 +1033,7 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
     if(!confirm('¿Eliminar este archivo de Mi organizador?'))return;
     try{await transaction('readwrite',store=>store.delete(item.id));status.textContent='Archivo eliminado.';await refresh()}
     catch{status.textContent='No se pudo eliminar el archivo. Probá de nuevo.'}
-   }));li.append(info,actions);list.append(li);
+      }));li.append(info,note,actions);list.append(li);
   }
   if(!rows.length){const empty=document.createElement('li');empty.textContent='Todavía no guardaste análisis.';list.append(empty)}
  }
