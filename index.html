@@ -964,6 +964,20 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
 #vAnalisis .lab-note-label{font-size:13px;font-weight:800}
 #vAnalisis .lab-actions button{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:6px 10px}
 @media(max-width:470px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 26%}}
+#vAnalisis .lab-list li.lab-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start;padding:10px 0}
+#vAnalisis .lab-file,#vAnalisis .lab-note{min-width:0}
+#vAnalisis .lab-name{display:block;width:100%;border:0;background:none;padding:0;color:var(--ink);font-weight:800;text-align:left;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#vAnalisis .lab-name:hover{text-decoration:underline}
+#vAnalisis .lab-note summary{cursor:pointer;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 0 2px}
+#vAnalisis .lab-note[open] summary{white-space:normal;overflow-wrap:anywhere}
+.lab-preview{width:min(94vw,850px);max-width:none;max-height:90dvh;border:1px solid var(--line);border-radius:16px;padding:12px;background:var(--bg);color:var(--ink)}
+.lab-preview::backdrop{background:rgba(20,10,30,.55)}
+.lab-preview-head{display:grid;gap:8px;margin-bottom:8px;overflow-wrap:anywhere}
+.lab-preview-head div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lab-preview-head a{color:var(--ink)}
+.lab-preview-head button{margin-left:auto;border:1px solid var(--line);border-radius:8px;padding:4px 8px;background:var(--soft)}
+.lab-preview iframe{display:block;width:100%;height:64dvh;border:0}
+.lab-preview img{display:block;max-width:100%;max-height:64dvh;margin:auto;object-fit:contain}
 </style>
 <script>
 (()=>{
@@ -996,19 +1010,37 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
  const button=(text,action)=>{
   const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;return b;
  };
- async function refresh(){
+  function preview(item){
+  const url=URL.createObjectURL(item.blob);
+  const modal=document.createElement('dialog');modal.className='lab-preview';modal.setAttribute('aria-label','Vista previa del análisis');
+  const header=document.createElement('div');header.className='lab-preview-head';
+  const title=document.createElement('strong');title.textContent=item.name;
+  const links=document.createElement('div');
+  const open=document.createElement('a');open.href=url;open.target='_blank';open.rel='noopener';open.textContent='Abrir archivo';
+  const download=document.createElement('a');download.href=url;download.download=item.name;download.textContent='Descargar';
+  links.append(open,download,button('Cerrar',()=>modal.close()));header.append(title,links);
+  const media=document.createElement(item.blob.type==='application/pdf'?'iframe':'img');
+  media.src=url;media.title='Vista previa del análisis';
+  if(media.tagName==='IMG')media.alt='';
+  modal.append(header,media);document.body.append(modal);
+  modal.addEventListener('close',()=>{modal.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)},{once:true});
+  modal.showModal();
+ }
+async function refresh(){
   const rows=await transaction('readonly',store=>store.getAll());
   list.replaceChildren();
   for(const item of rows.sort((a,b)=>b.saved-a.saved||b.id-a.id)){
-   const li=document.createElement('li'), info=document.createElement('div');
-   const name=document.createElement('span');name.className='lab-name';name.textContent=item.name;
-   const date=document.createElement('small');date.className='lab-date';date.textContent='Guardado el '+new Date(item.saved).toLocaleDateString('es-AR');
+      const li=document.createElement('li');li.className='lab-row';
+   const info=document.createElement('div');info.className='lab-file';
+   const name=button(item.name,()=>preview(item));name.className='lab-name';name.title=item.name;
+   name.setAttribute('aria-label','Vista previa de '+item.name);
+   const date=document.createElement('small');date.className='lab-date';date.textContent=new Date(item.saved).toLocaleDateString('es-AR');
    info.append(name,date);
-      const note=document.createElement('label');note.className='lab-note';
-   const noteLabel=document.createElement('span');noteLabel.className='lab-note-label';noteLabel.textContent='Nota';
+   const note=document.createElement('details');note.className='lab-note';
+   const summary=document.createElement('summary');summary.textContent=item.note||'Agregar nota';
+   summary.title='Editar nota';summary.setAttribute('aria-label','Editar nota de '+item.name);
    const noteInput=document.createElement('textarea');noteInput.rows=2;noteInput.maxLength=2000;
-   noteInput.placeholder='Escribí una nota';noteInput.value=item.note??'';
-   note.append(noteLabel,noteInput);
+   noteInput.setAttribute('aria-label','Nota');noteInput.placeholder='Escribí una nota';noteInput.value=item.note??'';
    const actions=document.createElement('div');actions.className='lab-actions';
    const saveNote=button('Guardar nota',async()=>{
     const value=noteInput.value.trim();saveNote.disabled=true;
@@ -1020,21 +1052,17 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
        store.put({...req.result,note:value});
       };
      });
-     status.textContent='Nota guardada.';
+     summary.textContent=value||'Agregar nota';note.open=false;status.textContent='Nota guardada.';
     }catch{status.textContent='No se pudo guardar la nota. Probá de nuevo.'}
     finally{saveNote.disabled=false}
    });
-   actions.append(saveNote);
-   actions.append(button('Descargar',()=>{
-    const a=document.createElement('a'), url=URL.createObjectURL(item.blob);
-    a.href=url;a.download=item.name;document.body.append(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-   }),button('Eliminar',async()=>{
+   actions.append(saveNote,button('Eliminar',async()=>{
     if(!confirm('¿Eliminar este archivo de Mi organizador?'))return;
     try{await transaction('readwrite',store=>store.delete(item.id));status.textContent='Archivo eliminado.';await refresh()}
     catch{status.textContent='No se pudo eliminar el archivo. Probá de nuevo.'}
-      }));li.append(info,note,actions);list.append(li);
-  }
+   }));
+   note.append(summary,noteInput,actions);li.append(info,note);list.append(li);
+
   if(!rows.length){const empty=document.createElement('li');empty.textContent='Todavía no guardaste análisis.';list.append(empty)}
  }
  save.onclick=async()=>{
