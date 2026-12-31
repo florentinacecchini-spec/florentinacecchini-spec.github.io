@@ -952,5 +952,90 @@ async function carga(){const m=/[#&]cargar-cajas=([A-Za-z0-9_-]+)/.exec(location
 }
 </script>
 
+<style>
+#appw.vanalisis > :not(.tabs):not(#vAnalisis):not(style):not(script){display:none!important}
+#vAnalisis .lab-controls,#vAnalisis .lab-actions{display:flex;gap:8px;flex-wrap:wrap}
+#vAnalisis .lab-list{padding:0;list-style:none}
+#vAnalisis .lab-list li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;border-top:1px solid var(--line)}
+#vAnalisis .lab-name{overflow-wrap:anywhere;font-weight:800}
+#vAnalisis .lab-date{display:block;color:var(--mut);font-size:13px}
+#vAnalisis .lab-actions button{border:1px solid var(--line);border-radius:10px;background:var(--soft);padding:6px 10px}
+@media(max-width:470px){.tabs{flex-wrap:wrap}.tabs button{flex:1 1 26%}}
+</style>
+<script>
+(()=>{
+ const app=document.getElementById('appw'), tabs=app.querySelector('.tabs');
+ const tab=document.createElement('button');
+ tab.type='button';tab.dataset.v='analisis';tab.textContent='Análisis clínicos';
+ tab.setAttribute('aria-pressed','false');tab.setAttribute('aria-controls','vAnalisis');tabs.append(tab);
+ const sec=document.createElement('section');sec.id='vAnalisis';sec.className='card hide';
+ sec.innerHTML='<div class="head"><h2>Análisis clínicos</h2></div><p>Los archivos se guardan en este dispositivo. Conservá una copia de los originales.</p><div class="lab-controls"><input id="labFiles" type="file" accept="application/pdf,image/jpeg,image/png,image/webp,image/heic,image/heif,.pdf,.jpg,.jpeg,.png,.webp,.heic,.heif" multiple aria-label="Elegir análisis clínicos"><button type="button" class="big" id="labSave">Guardar archivos</button></div><p id="labStatus" role="status"></p><ul class="lab-list" id="labList"></ul>';
+ tabs.after(sec);
+ const input=sec.querySelector('#labFiles'), save=sec.querySelector('#labSave');
+ const status=sec.querySelector('#labStatus'), list=sec.querySelector('#labList');
+ let pending;
+ const types={pdf:'application/pdf',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',heif:'image/heif'};
+ function database(){
+  if(!pending)pending=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('mi-organizador-analisis',1);
+   req.onupgradeneeded=()=>req.result.createObjectStore('archivos',{keyPath:'id',autoIncrement:true});
+   req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  }).catch(error=>{pending=null;throw error});
+  return pending;
+ }
+ async function transaction(mode,action){
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('archivos',mode), value=action(tx.objectStore('archivos'));
+   tx.oncomplete=()=>resolve(value?.result);tx.onabort=()=>reject(tx.error);
+  });
+ }
+ const button=(text,action)=>{
+  const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=action;return b;
+ };
+ async function refresh(){
+  const rows=await transaction('readonly',store=>store.getAll());
+  list.replaceChildren();
+  for(const item of rows.sort((a,b)=>b.saved-a.saved||b.id-a.id)){
+   const li=document.createElement('li'), info=document.createElement('div');
+   const name=document.createElement('span');name.className='lab-name';name.textContent=item.name;
+   const date=document.createElement('small');date.className='lab-date';date.textContent='Guardado el '+new Date(item.saved).toLocaleDateString('es-AR');
+   info.append(name,date);
+   const actions=document.createElement('div');actions.className='lab-actions';
+   actions.append(button('Descargar',()=>{
+    const a=document.createElement('a'), url=URL.createObjectURL(item.blob);
+    a.href=url;a.download=item.name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+   }),button('Eliminar',async()=>{
+    if(!confirm('¿Eliminar este archivo de Mi organizador?'))return;
+    try{await transaction('readwrite',store=>store.delete(item.id));status.textContent='Archivo eliminado.';await refresh()}
+    catch{status.textContent='No se pudo eliminar el archivo. Probá de nuevo.'}
+   }));li.append(info,actions);list.append(li);
+  }
+  if(!rows.length){const empty=document.createElement('li');empty.textContent='Todavía no guardaste análisis.';list.append(empty)}
+ }
+ save.onclick=async()=>{
+  const files=[...input.files];
+  if(!files.length){status.textContent='Elegí al menos un archivo.';return}
+  const parsed=files.map(file=>({file,type:types[file.name.split('.').pop().toLowerCase()]}));
+  if(parsed.some(({file,type})=>!type||!file.size||file.size>25*1024*1024)){
+   status.textContent='Elegí PDF o imágenes de hasta 25 MB por archivo.';return;
+  }
+  save.disabled=true;status.textContent='Guardando…';
+  try{
+   await transaction('readwrite',store=>{for(const {file,type} of parsed){
+    store.add({name:file.name,blob:file.slice(0,file.size,type),saved:Date.now()});
+   }});
+   input.value='';status.textContent=files.length===1?'Archivo guardado.':files.length+' archivos guardados.';await refresh();
+  }catch{status.textContent='No se pudo guardar. Revisá el espacio disponible en el navegador.'}
+  finally{save.disabled=false}
+ };
+ tabs.addEventListener('click',event=>{
+  const selected=event.target.closest('[data-v]');if(!selected)return;
+  const on=selected===tab;app.classList.toggle('vanalisis',on);sec.classList.toggle('hide',!on);
+  if(on)refresh().catch(()=>{status.textContent='El navegador no pudo abrir el almacenamiento de análisis.'});
+ });
+})();
+</script>
 </body>
 </html>
